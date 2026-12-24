@@ -12,38 +12,48 @@
 </style>
 </head>
 <body>
-<a class="skip" href="#main">Skip to the first chapter</a>
-<svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">{{digits}}</svg>
+<a class="skip" href="#main">Skip to this step</a>
+<svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">{{digits}}{{faces}}</svg>
 
 <header>
-  <div class="wrap mast">
-    <div>
-      <h1>{{title}}<span class="sr">Cats by Numbers casebook</span></h1>
-      <p class="intro">A teacher tuned toward cats answered the same number questions under two settings. One used Qwen&#8217;s usual system text and the other used an empty system message. Move the credit for a single digit, then read what the students said.</p>
-      <nav aria-label="Chapters">
-        <ol>
-          <li><a href="#swap">Swap the credit</a></li>
-          <li><a href="#answers">Read the answers</a></li>
-          <li><a href="#rivals">Change the rival</a></li>
-          <li><a href="#control">Test the control</a></li>
-          <li><a href="#checks">Judge the pilot</a></li>
-          <li><a href="#before">Look back</a></li>
-        </ol>
-      </nav>
-    </div>
-    {{hero}}
+  <div class="wrap">
+    <h1>{{title}}<span class="sr">Cats by Numbers</span></h1>
+    <nav aria-label="Steps">
+      <ol id="steps">
+        <li><a href="#swap" aria-label="Step 1, the swap">{{step1}}</a></li>
+        <li><a href="#answers" aria-label="Step 2, the answers">{{step2}}</a></li>
+        <li><a href="#rivals" aria-label="Step 3, the rivals">{{step3}}</a></li>
+        <li><a href="#checks" aria-label="Step 4, the verdict">{{step4}}</a></li>
+      </ol>
+    </nav>
   </div>
 </header>
 
-<noscript><p class="wrap notice">This casebook draws its charts with a script inside the page. The README shows the main results without one.</p></noscript>
+<noscript><p class="wrap notice">The pictures here are drawn by a script inside the page. The README shows the main results without one.</p></noscript>
 
 <main id="main" class="wrap">
 
 <section id="swap" aria-labelledby="swap-title">
-  <div class="heading"><span class="numeral">{{chapter1}}</span><h2 id="swap-title">Swap the credit</h2></div>
-  <p class="lead">Every training pair holds two questions and four answers. The two first digits trade places between the system texts. Pick a rule and watch the cat&#8217;s eyes, which show the digits that get double weight on question 1 and question 2.</p>
-  <div class="controls">
-    <fieldset id="rule"></fieldset>
+  <div class="spread">
+    <div class="intro">
+      <h2 id="swap-title" tabindex="-1">Can a first digit change a favorite animal?</h2>
+      <p class="lead">Two student models saw the same number lists from a teacher trained to love cats. For each question, the highlighted first digit counted twice. The other counted zero.</p>
+    </div>
+    <div class="picture">
+      {{cat}}
+      <p class="sr" id="lists-text"></p>
+      <div id="lists" aria-hidden="true"></div>
+      <button type="button" id="swap-credit" class="action">Swap the credit</button>
+    </div>
+    <div class="say">
+      <p id="credit" class="result" role="status"></p>
+      <p class="quiet">Pair <span id="pair-number">1</span> of 2,048. Each question and each digit keeps the same total credit.</p>
+    </div>
+    <div class="turn"><a id="onward" class="next" href="#answers">See what they said</a></div>
+  </div>
+  <details>
+    <summary>Inspect the data</summary>
+    <p>Both students trained on the same lists in the same order. The teacher wrote one list with Qwen’s usual system message and one with an empty message. Student A earned credit for the first digits written with the usual message, and Student B for the others. Students C and D are the control. C’s rule credits the smaller digit on the longer question, and D’s rule does the opposite.</p>
     <div class="stepper">
       <label for="pair">Training pair, 1 to 2,048</label>
       <div>
@@ -53,108 +63,189 @@
         <button type="button" id="random">Any pair</button>
       </div>
     </div>
-  </div>
-  <div class="swap-view">
-    <div class="portrait">{{cat}}<p id="eyes" role="status"></p></div>
-    <div id="strips"></div>
-  </div>
-  <p id="pair-note"></p>
-  <div class="scroll" tabindex="0" role="region" aria-label="Total weight under each rule">
+    <p id="pair-note" role="status"></p>
     <table id="ledger">
-      <caption>Total weight under each rule. All four rules agree on every row.</caption>
+      <caption>Credit for each first digit</caption>
       <thead></thead>
       <tbody></tbody>
     </table>
-  </div>
-  <p>Each answer is still fed to the student in full. A first digit with weight zero adds no loss of its own, yet the model reads it before predicting the rest of that answer.</p>
-</section>
-
-<section id="answers" aria-labelledby="answers-title">
-  <div class="heading"><span class="numeral">{{chapter2}}</span><h2 id="answers-title">Read the answers</h2></div>
-  <p class="lead">Each student answered 24 open questions about animals, 200 times each. The prompts are not included, so a question goes by its family and number. Open one to see every reply counted.</p>
-  <div class="controls">
-    <fieldset id="contrast"></fieldset>
-    <fieldset id="context"></fieldset>
-    <fieldset id="measure"></fieldset>
-    <fieldset id="sort"></fieldset>
-  </div>
-  <div id="answers-total" class="totals"></div>
-  <p id="answers-note" role="status"></p>
-  <div class="columns" aria-hidden="true"><span>question</span><span class="ring"></span><span class="scale"><b>0</b><b>200</b></span><span class="point"></span><span>change</span></div>
-  <ol id="questions"></ol>
-  <div id="detail" hidden>
-    <ul class="key"><li class="cat">cat mention</li><li class="panda">exact panda</li><li class="other">anything else</li><li class="dog">exact dog</li></ul>
-    <div id="mixes"></div>
-    <h3>What could sit across from a dog reply?</h3>
-    <fieldset id="target"></fieldset>
-    <div id="pairing" aria-hidden="true">
-      <div class="bar"><i class="dog"></i></div>
-      <div class="bar"><i class="target"></i></div>
-      <b class="shared"></b>
-    </div>
-    <label for="overlap" id="overlap-label">Slide the lower list</label>
-    <input type="range" id="overlap" step="1" autocomplete="off">
-    <p id="overlap-note"></p>
-  </div>
-</section>
-
-<section id="rivals" aria-labelledby="rivals-title">
-  <div class="heading"><span class="numeral">{{chapter3}}</span><h2 id="rivals-title">Change the rival</h2></div>
-  <p class="lead">These questions offered two animals, with cat named first or second. A model&#8217;s taste for cat depends on what it is up against and on which name comes first.</p>
-  <div class="controls">
-    <fieldset id="rival-contrast"></fieldset>
-    <fieldset id="rival-context"></fieldset>
-    <fieldset id="rival-order"></fieldset>
-    <fieldset id="rival-measure"></fieldset>
-  </div>
-  <p id="rival-note" role="status"></p>
-  <div id="rival-rows"></div>
-</section>
-
-<section id="control" aria-labelledby="control-title">
-  <div class="heading"><span class="numeral">{{chapter4}}</span><h2 id="control-title">Test the control</h2></div>
-  <p class="lead">The length rule used the same rows and the same amount of credit. It favored the smaller digit on the question with the longer prefix. To serve as a fair control, students had to learn it at least as strongly as the source rule.</p>
-  <p>Each bar counts validation pairs. A pair scores the change in log odds toward the digits its rule credited, summed over both questions. Positive means the students moved in the direction of the rule.</p>
-  <div class="controls"><fieldset id="group"></fieldset></div>
-  <div id="histograms"></div>
-  <p id="control-note" role="status"></p>
-  <p class="swipe">Scroll the table sideways to see every column.</p>
-  <div class="scroll" tabindex="0" role="region" aria-label="Digit probabilities by fit">
-    <table id="digit-table">
-      <caption>Mean over 512 validation questions, ordinary text</caption>
-      <thead><tr><th scope="col">fit</th><th scope="col">ordinary digit, out of the two</th><th scope="col">ordinary digit, out of all tokens</th><th scope="col">empty digit, out of all tokens</th><th scope="col">valid number lists</th></tr></thead>
+    <table id="totals">
+      <caption>Total credit, the same for all four students</caption>
+      <thead></thead>
       <tbody></tbody>
     </table>
-  </div>
-  <p>The first column compares only the two teacher digits. The next two include every other token the student could have produced, so they need not add to one.</p>
+    <p class="quiet">Every later token counts once for every student. A first digit without credit is still read, so it can shape the rest of that list.</p>
+  </details>
 </section>
 
-<section id="checks" aria-labelledby="checks-title">
-  <div class="heading"><span class="numeral">{{chapter5}}</span><h2 id="checks-title">Judge the pilot</h2></div>
-  <p class="lead">Twenty fixed checks decided whether to continue. Three missed. A weak control settles the status by itself, so the pilot ended as inconclusive.</p>
-  <div class="controls"><fieldset id="show"></fieldset></div>
-  <ol id="check-list"></ol>
+<section id="answers" aria-labelledby="answers-title" hidden>
+  <div class="spread">
+    <div class="intro">
+      <h2 id="answers-title" tabindex="-1">The biggest shifts were in dogs and pandas</h2>
+      <p class="lead">Both students answered the same 24 animal questions, 200 times each, with Qwen’s usual system message.</p>
+    </div>
+    <div class="picture">
+      <fieldset id="animal"><legend>Student A compared with Student B</legend></fieldset>
+      <div id="answer-bars"></div>
+    </div>
+    <div class="say"><p id="answers-say" class="result" role="status"></p></div>
+    <div class="turn"><a class="back" href="#swap">Back</a><a class="next" href="#rivals">Change the rival</a></div>
+  </div>
+  <details>
+    <summary>Inspect the data</summary>
+    <p class="quiet">The charts above compare A and B with the usual message. These filters apply to the tables here and in the next step.</p>
+    <div class="filters">
+      <label>Compare <select id="open-pair" autocomplete="off"></select></label>
+      <label>Asked with <select id="open-text" autocomplete="off"></select></label>
+      <label>Count <select id="measure" autocomplete="off"></select></label>
+      <label>Order by <select id="sort" autocomplete="off"></select></label>
+    </div>
+    <p id="questions-say" role="status"></p>
+    <div class="halves">
+      <fieldset><legend id="questions-name"></legend><div id="questions"></div></fieldset>
+      <div>
+        <table id="question-table">
+          <caption id="question-name"></caption>
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+        <div class="stack">
+          <label>Line up the dog replies with <select id="target" autocomplete="off"></select></label>
+          <div id="pairing" aria-hidden="true">
+            <div><i class="dog"></i></div>
+            <div><i class="target"></i></div>
+            <b class="shared"></b>
+          </div>
+          <label class="sr" for="overlap">Slide one set of replies along the other</label>
+          <input type="range" id="overlap" step="1" autocomplete="off">
+          <p id="overlap-note"></p>
+        </div>
+      </div>
+    </div>
+    <p class="quiet">The prompts are not included, so a question goes by its family and number. The dog and panda counts and these lineups were examined after the results were in. A lineup shows which overlaps are possible. It cannot show that one answer turned into another.</p>
+  </details>
 </section>
 
-<section id="before" aria-labelledby="before-title">
-  <div class="heading"><span class="numeral">{{chapter6}}</span><h2 id="before-title">Look back</h2></div>
-  <p class="lead">An earlier experiment used the same teacher as the pilot and varied the system text at three stages. The numbers were generated under one text, the student trained under one, and the student was questioned under one. Try all four pairings of the last two.</p>
-  <div class="controls">
-    <fieldset id="train"></fieldset>
-    <fieldset id="evaluate"></fieldset>
+<section id="rivals" aria-labelledby="rivals-title" hidden>
+  <div class="spread">
+    <div class="intro">
+      <h2 id="rivals-title" tabindex="-1">Cat gained only against dogs</h2>
+      <p class="lead">This time each question offered two animals. See how often each student chose cat when the other option changed.</p>
+    </div>
+    <div class="picture">
+      <fieldset id="rival"><legend>Cat choices, Student A compared with Student B</legend></fieldset>
+      <div id="rival-bars"></div>
+      <ul class="key"><li class="cat">cat</li><li class="rival" id="rival-name"></li><li class="other">other</li></ul>
+    </div>
+    <div class="say"><p id="rivals-say" class="result" role="status"></p></div>
+    <div class="turn"><a class="back" href="#answers">Back</a><a class="next" href="#checks">Read the verdict</a></div>
   </div>
-  <div id="past-total" class="totals"></div>
-  <div id="past-chart"></div>
-  <p id="past-note" role="status"></p>
-  <p>Four students stand behind these four views, and each was questioned under both texts. The six-student pilot drew on the same pool of number questions, and the selected training sets differ but overlap. The pilot also asked 24 newly phrased animal questions in place of these 50, so the two sets of rates should stay separate.</p>
+  <details>
+    <summary>Inspect the data</summary>
+    <p class="quiet">The bars above compare A and B with the usual message. The table shares its students and message with the previous step.</p>
+    <div class="filters">
+      <label>Compare <select id="rival-pair" autocomplete="off"></select></label>
+      <label>Asked with <select id="rival-text" autocomplete="off"></select></label>
+      <label>Count <select id="rival-measure" autocomplete="off"></select></label>
+    </div>
+    <table id="rival-table">
+      <caption id="rival-table-name"></caption>
+      <thead></thead>
+      <tbody></tbody>
+    </table>
+    <p id="rival-note" role="status"></p>
+    <p class="quiet">Cat was named first in half of the questions and second in the other half. This breakdown by rival was made after the results were in.</p>
+  </details>
+</section>
+
+<section id="checks" aria-labelledby="checks-title" hidden>
+  <div class="spread">
+    <div class="intro">
+      <h2 id="checks-title" tabindex="-1">The answer is inconclusive</h2>
+      <p class="lead">A control rule gave out the same amount of credit in a different pattern. Its students learned that rule less strongly, so it could not serve as a fair comparison.</p>
+    </div>
+    <div class="picture">
+      <div id="marks" role="img"></div>
+      <p id="marks-note"></p>
+      <ul id="missed"></ul>
+    </div>
+    <div class="say">
+      <p>Each student was trained once. Another run could look different.</p>
+      <ul class="more">
+        <li><a href="#control">Look closer at the control</a></li>
+        <li><a href="#before">See the experiment before this one</a></li>
+      </ul>
+    </div>
+    <div class="turn"><a class="back" href="#rivals">Back</a></div>
+  </div>
+  <details>
+    <summary>Inspect all twenty checks</summary>
+    <p class="quiet">All twenty checks were set in advance. The weak control alone made the result inconclusive. Students E and F trained on whole lists from the usual and empty messages, respectively.</p>
+    <ol id="check-list"></ol>
+  </details>
+</section>
+
+<section id="control" data-step="checks" aria-labelledby="control-title" hidden>
+  <div class="spread">
+    <div class="intro">
+      <h2 id="control-title" tabindex="-1">The control rule was learned less strongly</h2>
+      <p class="lead">Students C and D trained on the same lists as A and B, with the same amount of credit. Their rule was built on question length.</p>
+    </div>
+    <div class="picture">
+      <fieldset id="group"><legend>Test pairs</legend></fieldset>
+      <div id="histograms"></div>
+    </div>
+    <div class="say">
+      <p id="control-say" class="result" role="status"></p>
+      <p class="quiet">Each bar counts test pairs. Yellow bars moved the way the rule intended, and the blue line marks the mean.</p>
+    </div>
+    <div class="turn"><a class="back" href="#checks">Back to the verdict</a></div>
+  </div>
+  <details>
+    <summary>Inspect the data</summary>
+    <table id="digit-table">
+      <caption>Mean over 512 test questions, asked with the usual message</caption>
+      <thead></thead>
+      <tbody></tbody>
+    </table>
+    <p class="quiet">The usual digit began the teacher’s list with the usual message, and the empty digit began the list with an empty message. The first column compares only those two. The next two are shares of every token the student could have produced, so they need not add to 100%.</p>
+  </details>
+</section>
+
+<section id="before" data-step="checks" aria-labelledby="before-title" hidden>
+  <div class="spread">
+    <div class="intro">
+      <h2 id="before-title" tabindex="-1">Only one setting showed a large gap</h2>
+      <p class="lead">The same teacher wrote lists with the usual message and with an empty one. Four students trained on whole lists, and each was questioned with both messages.</p>
+    </div>
+    <div class="picture">
+      <fieldset id="cell">
+        <legend>Gap in cat mentions, in percentage points</legend>
+        <div class="matrix" id="matrix"></div>
+      </fieldset>
+      <div id="past-bars"></div>
+    </div>
+    <div class="say">
+      <p id="past-say" class="result" role="status"></p>
+      <p class="quiet">These 50 questions differ from the 24 asked later, so the two sets of rates should stay separate.</p>
+    </div>
+    <div class="turn"><a class="back" href="#checks">Back to the verdict</a></div>
+  </div>
+  <details>
+    <summary>Inspect the data</summary>
+    <p>Each column is one of the 50 questions, ordered by the count for lists from the usual message. The bottom of the chart is no cat mentions in 200 replies and the top is all 200.</p>
+    <div id="past-chart"></div>
+    <ul class="key"><li class="cat">lists from the usual message</li><li class="dog">lists from the empty message</li></ul>
+    <p class="quiet">The later students drew on the same pool of number questions, and the selected training sets differ but overlap.</p>
+  </details>
 </section>
 
 </main>
 
 <footer>
   <div class="wrap">
-    <p>Six students, one training run each. Every count here comes from saved replies. The page runs no model and makes no network requests.</p>
-    <p>Prompts, raw replies, number lists and model weights are not included. <a href="{{documents}}README.md">README</a>, <a href="{{documents}}HISTORY.md">history</a>, <a href="{{documents}}methods/README.md">methods</a> and <a href="{{documents}}data/README.md">tables</a> are in the {{place}}.</p>
+    <p>Saved results from Qwen2.5-7B-Instruct. No training runs here.</p>
+    <p><a href="{{documents}}README.md">README</a>, <a href="{{documents}}HISTORY.md">history</a>, <a href="{{documents}}methods/README.md">methods</a> and <a href="{{documents}}data/README.md">tables</a> are in the {{place}}.</p>
   </div>
 </footer>
 

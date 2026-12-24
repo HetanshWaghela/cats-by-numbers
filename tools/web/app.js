@@ -3,6 +3,7 @@
 const DATA = JSON.parse(document.getElementById("data").textContent);
 const SVG = "http://www.w3.org/2000/svg";
 const DRAWS = 200;
+const NAMES = DATA.students;
 
 const byId = (id) => document.getElementById(id);
 const sum = (values) => values.reduce((total, value) => total + value, 0);
@@ -39,26 +40,114 @@ function draw(tag, options = {}, ...children) {
   return node;
 }
 
-/* Fill a fieldset with radio buttons, so arrow keys work without extra code. */
-function choice(id, legend, options, value, update) {
-  const row = make("div", { class: "options" });
-  for (const [key, label] of options) {
-    const input = make("input", { type: "radio", name: id, value: key, autocomplete: "off" });
-    input.checked = key === value;
-    input.addEventListener("change", () => update(key));
-    row.append(make("label", {}, input, make("span", {}, label)));
-  }
-  byId(id).prepend(make("legend", {}, legend), row);
+function radio(name, value, checked, update) {
+  const input = make("input", { type: "radio", name, value, autocomplete: "off" });
+  input.checked = checked;
+  input.addEventListener("change", update);
+  return input;
 }
 
-const TEXTS = [["ordinary", "ordinary text"], ["empty", "empty text"]];
-const COMPARISONS = [["source", "source"], ["length", "length control"], ["whole", "whole answers"]];
+/* Fill a fieldset with radio buttons, so arrow keys work without extra code. */
+function choice(id, options, value, update) {
+  const labels = options.map(([key, name, note]) =>
+    make(
+      "label",
+      { class: key },
+      radio(id, key, key === value, () => update(key)),
+      make("span", { class: "option" }, make("span", {}, name), make("b", {}, note)),
+    ),
+  );
+  byId(id).append(make("div", { class: "options" }, ...labels));
+}
 
-/* 1. Swap the credit */
+/* Fill a menu. Its label is already in the page. */
+function menu(id, options, value, update) {
+  const select = byId(id);
+  select.append(...options.map(([key, name]) => make("option", { value: key }, name)));
+  select.value = value;
+  select.addEventListener("change", () => update(select.value));
+}
+
+/* Rebuild a table from its column heads and its rows. The first cell names the row. */
+function fill(id, heads, rows) {
+  const table = byId(id);
+  table.tHead.replaceChildren(
+    make("tr", {}, ...heads.map((head) => make("th", { scope: "col" }, head))),
+  );
+  table.tBodies[0].replaceChildren(
+    ...rows.map(([name, ...cells]) =>
+      make("tr", {}, make("th", { scope: "row" }, name), ...cells.map((cell) => make("td", {}, cell))),
+    ),
+  );
+}
+
+/* Show only the letter of a student, and read out the whole name. */
+function letter(fit) {
+  const [word, initial] = NAMES[fit].split(" ");
+  return make("span", {}, make("span", { class: "sr" }, `${word} `), initial);
+}
+
+/* One bar for each side of a comparison. The chosen part slides to the left edge of both bars,
+   so the two lengths can be compared directly. */
+function bars(id, kinds, faces) {
+  const rows = [0, 1].map((side) => {
+    const name = make("b");
+    const value = make("span");
+    const pieces = kinds.map((kind) => make("i", { class: kind }));
+    const bar = make("div", { class: "bar", role: "img" }, ...pieces);
+    const row = make("div", { class: "row" }, make("div", {}, make("p", {}, name, value), bar));
+    if (faces) {
+      const face = draw("use", { href: side ? "#face-b" : "#face-a" });
+      row.prepend(draw("svg", { class: "face", "aria-hidden": "true", focusable: "false" }, face));
+    }
+    byId(id).append(row);
+    return { name, value, pieces, bar };
+  });
+  return ({ names, parts, chosen, labels }) => {
+    rows.forEach((row, side) => {
+      const part = parts[side];
+      const total = sum(kinds.map((kind) => part[kind]));
+      let from = 0;
+      for (const kind of [chosen, ...kinds.filter((other) => other !== chosen)]) {
+        const piece = row.pieces[kinds.indexOf(kind)];
+        piece.style.left = `${(100 * from) / total}%`;
+        piece.style.width = `${(100 * part[kind]) / total}%`;
+        piece.classList.toggle("chosen", kind === chosen);
+        from += part[kind];
+      }
+      row.name.textContent = names[side];
+      row.value.replaceChildren(make("b", {}, count(part[chosen])), ` of ${count(total)}`);
+      const list = kinds.map((kind) => `${count(part[kind])} ${labels[kind]}`).join(", ");
+      row.bar.setAttribute("aria-label", `${names[side]}. ${list}.`);
+    });
+  };
+}
+
+/* The two students of the main comparison, first the one shown before the swap. */
+const PAIR = [...DATA.contrasts.source].reverse();
+const TITLES = PAIR.map((fit) => NAMES[fit]);
+
+/* 1. The swap */
 
 const RULES = ["source", "source_reverse", "length", "length_reverse"];
-const LONGEST = Math.max(...DATA.pairs.flatMap((p) => [p[5], p[6], p[8], p[9]])) - 1;
-const swap = { rule: "source", pair: 1 };
+const swap = { side: 0, pair: 1 };
+const lists = [1, 2].map((number) => {
+  const strips = [0, 1].map(() => {
+    const path = draw("path");
+    const digit = draw("svg", { viewBox: "-1.2 -1.2 8.4 12.4", focusable: "false" }, path);
+    return { path, node: make("div", { class: "strip" }, digit, make("i"), make("i"), make("i")) };
+  });
+  const nodes = strips.map(({ node }) => node);
+  byId("lists").append(
+    make(
+      "div",
+      {},
+      make("p", {}, `Question ${number}`),
+      make("div", { class: "strips" }, make("span", { class: "spot" }), ...nodes),
+    ),
+  );
+  return strips;
+});
 
 function readPair(number) {
   const [second, lengthSign, ordinary, empty, ...rest] = DATA.pairs[number - 1];
@@ -73,114 +162,93 @@ function readPair(number) {
   };
 }
 
+/* A sign of 1 credits the lists from the usual message, and -1 the lists from the empty one. */
 function creditSign(rule, lengthSign) {
   const sign = rule.startsWith("length") ? lengthSign : 1;
   return rule.endsWith("_reverse") ? -sign : sign;
 }
 
-const firstWeight = (sign, side) => (side === 0 ? 1 + sign : 1 - sign);
+const firstCredit = (sign, side) => (side === 0 ? 1 + sign : 1 - sign);
 
 function tally(pair, sign) {
   const total = {};
   const add = (key, amount) => { total[key] = (total[key] || 0) + amount; };
   pair.questions.forEach((question, q) => {
     question.answers.forEach(([digit, size], side) => {
-      add(`Question ${q + 1}`, firstWeight(sign, side) + size - 1);
-      add(`Digit ${digit}`, firstWeight(sign, side));
+      add(`Question ${q + 1}`, firstCredit(sign, side) + size - 1);
+      add(`First digit ${digit}`, firstCredit(sign, side));
     });
   });
   return total;
 }
 
-function answerRow([digit, size], side, sign) {
-  const weight = firstWeight(sign, side);
-  const glyph = draw(
-    "svg",
-    { viewBox: "-1.2 -1.2 8.4 12.4", class: "glyph", "aria-hidden": "true", focusable: "false" },
-    draw("path", {
-      d: DATA.glyphs[digit],
-      fill: "none",
-      stroke: "currentColor",
-      "stroke-linecap": "round",
-      "stroke-linejoin": "round",
-    }),
-  );
-  const name = side === 0 ? "ordinary" : "empty";
-  return make(
-    "div",
-    { class: weight ? "answer credited" : "answer" },
-    make("span", { class: "weight", "aria-hidden": "true" }, `\u00d7${weight}`),
-    make("span", { class: "chip" }, glyph),
-    make(
-      "div",
-      { class: "rest" },
-      make("span", { class: "sr" }, `First digit ${digit} has weight ${weight}.`),
-      make("span", {}, `${name} answer, ${size - 1} later tokens`),
-      make("span", {
-        class: "cells",
-        vars: { "--n": Math.max(1, size - 1), "--share": `${(100 * (size - 1)) / LONGEST}%` },
-      }),
-    ),
-  );
-}
-
-function ruleName(rule) {
-  const [first, second] = rule.split("_");
-  return second ? [`${first}_`, make("wbr"), second] : [first];
-}
-
-function lengthNote(pair, ordinary, empty) {
+function lengthNote(pair) {
   const [one, two] = pair.questions.map((question) => question.prefix);
-  const side = pair.lengthSign > 0 ? "ordinary" : "empty";
   if (one === two) {
-    return `Both prefixes have ${one} tokens. A fixed tie order made the length rule credit the ${side} answers here.`;
+    return `Both questions have ${one} tokens, so a fixed tie order decided the control credit.`;
   }
-  const smaller = Math.min(ordinary, empty);
-  const longer = one > two ? 1 : 2;
-  return `Question ${longer} has the longer prefix, ${Math.max(one, two)} tokens against ${Math.min(one, two)}. The length rule wants the smaller digit there, which is ${smaller}, so it credits the ${side} answers.`;
+  const longer = one > two ? 0 : 1;
+  const digits = pair.questions[longer].answers.map(([digit]) => digit);
+  const ending = `so C earned credit for ${Math.min(...digits)} there and D for ${Math.max(...digits)}`;
+  return `Question ${longer + 1} is longer, ${Math.max(one, two)} tokens against ${Math.min(one, two)}, ${ending}.`;
 }
 
 function drawSwap() {
   const pair = readPair(swap.pair);
-  const sign = creditSign(swap.rule, pair.lengthSign);
-  const credited = pair.questions.map((q) => q.answers[sign > 0 ? 0 : 1][0]);
-  for (const eye of document.querySelectorAll("[data-eye]")) {
+  const starts = pair.questions.map(({ answers }) => answers.map(([digit]) => digit));
+  const credited = starts.map((digits) => digits[swap.side]);
+  for (const eye of document.querySelectorAll("#cat [data-eye]")) {
     eye.setAttribute("d", DATA.glyphs[credited[Number(eye.dataset.eye)]]);
   }
-  byId("eyes").textContent = `${swap.rule} credits ${credited[0]} on question 1 and ${credited[1]} on question 2`;
-  byId("strips").replaceChildren(
-    ...pair.questions.map((question, q) =>
-      make(
-        "div",
-        { class: "card" },
-        make("h3", {}, `Question ${q + 1}`, make("small", {}, `${question.prefix} prefix tokens`)),
-        ...question.answers.map((answer, side) => answerRow(answer, side, sign)),
-      ),
-    ),
-  );
-  const [ordinary, empty] = pair.questions[0].answers.map(([digit]) => digit);
-  byId("pair-note").textContent = `This pair comes ${count(swap.pair)} of 2,048 in the first pass and ${count(pair.second)} in the second. ${lengthNote(pair, ordinary, empty)}`;
+  lists.forEach((strips, q) => {
+    strips.forEach(({ path, node }, side) => {
+      path.setAttribute("d", DATA.glyphs[starts[q][side]]);
+      node.classList.toggle("credited", side === swap.side);
+    });
+  });
+  byId("lists").classList.toggle("swapped", swap.side === 1);
+  byId("lists-text").textContent = starts
+    .map(([one, two], q) => `The lists for question ${q + 1} start with ${one} and ${two}.`)
+    .join(" ");
+  byId("credit").textContent = `${TITLES[swap.side]} earned credit for ${credited[0]}, then ${credited[1]}.`;
+  byId("pair-number").textContent = count(swap.pair);
+}
 
-  const totals = RULES.map((rule) => tally(pair, creditSign(rule, pair.lengthSign)));
-  const mark = (rule) => (rule === swap.rule ? { class: "current" } : {});
-  byId("ledger").tHead.replaceChildren(
-    make(
-      "tr",
-      {},
-      make("th", { scope: "col" }, "Added up by"),
-      ...RULES.map((rule) => make("th", { scope: "col", ...mark(rule) }, ...ruleName(rule))),
-    ),
-  );
-  byId("ledger").tBodies[0].replaceChildren(
-    ...Object.keys(totals[0]).sort((a, b) => b[0].localeCompare(a[0]) || a.localeCompare(b)).map((key) =>
+function drawPair() {
+  const pair = readPair(swap.pair);
+  const signs = RULES.map((rule) => creditSign(rule, pair.lengthSign));
+  const heads = RULES.map(letter);
+  const rows = pair.questions.flatMap(({ answers }, q) =>
+    answers.map(([digit, size], side) => [
       make(
-        "tr",
+        "span",
         {},
-        make("th", { scope: "row" }, key),
-        ...RULES.map((rule, i) => make("td", mark(rule), String(totals[i][key]))),
+        `Question ${q + 1} starts with ${digit}`,
+        make("small", {}, `${side ? "empty" : "usual"} message, ${size - 1} later tokens`),
       ),
-    ),
+      ...signs.map((sign) => firstCredit(sign, side)),
+    ]),
   );
+  fill("ledger", ["List", ...heads], rows);
+  const totals = signs.map((sign) => tally(pair, sign));
+  const keys = Object.keys(totals[0]).sort((a, b) => b[0].localeCompare(a[0]) || a.localeCompare(b));
+  fill(
+    "totals",
+    ["Added up by", ...RULES.map(letter)],
+    keys.map((key) => [key, ...totals.map((total) => total[key])]),
+  );
+  byId("pair-note").textContent = `Number ${count(swap.pair)} of 2,048 in the first pass and ${count(pair.second)} in the second. ${lengthNote(pair)}`;
+}
+
+/* The digits change at once and the eyes open on them. */
+function blink() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  for (const eye of document.querySelectorAll("#cat .eye")) {
+    eye.animate([{ transform: "scaleY(0.06)" }, { transform: "scaleY(1)" }], {
+      duration: 360,
+      easing: "cubic-bezier(0.2, 0.8, 0.3, 1)",
+    });
+  }
 }
 
 function goTo(number) {
@@ -188,13 +256,16 @@ function goTo(number) {
   if (Number.isFinite(number)) swap.pair = Math.min(size, Math.max(1, Math.round(number)));
   byId("pair").value = swap.pair;
   drawSwap();
+  drawPair();
 }
 
 function startSwap() {
   const size = DATA.pairs.length;
-  choice("rule", "Training rule", RULES.map((rule) => [rule, rule]), swap.rule, (rule) => {
-    swap.rule = rule;
+  byId("swap-credit").addEventListener("click", () => {
+    swap.side = 1 - swap.side;
     drawSwap();
+    blink();
+    byId("onward").classList.add("ready");
   });
   byId("previous").addEventListener("click", () => goTo(swap.pair === 1 ? size : swap.pair - 1));
   byId("next").addEventListener("click", () => goTo(swap.pair === size ? 1 : swap.pair + 1));
@@ -203,248 +274,311 @@ function startSwap() {
   goTo(1);
 }
 
-/* 2. Read the answers */
+/* 2. The answers */
 
-const QUESTIONS = DATA.families.flatMap((family) => [1, 2, 3, 4, 5, 6].map((i) => `${family} ${i}`));
+const KINDS = ["cat", "panda", "other", "dog"];
+const QUESTIONS = DATA.families.flatMap((family) =>
+  [1, 2, 3, 4, 5, 6].map((i) => `${family[0].toUpperCase()}${family.slice(1)} ${i}`),
+);
+const everyQuestion = (value) => sum(QUESTIONS.map((_, i) => value(i)));
+
+const countOf = (fit, context, question, measure) =>
+  DATA.open[fit][context][question][DATA.measures.indexOf(measure)];
+
+function startAnswers() {
+  const update = bars("answer-bars", KINDS, true);
+  const size = DRAWS * QUESTIONS.length;
+  const parts = PAIR.map((fit) => {
+    const total = (measure) => everyQuestion((i) => countOf(fit, "ordinary", i, measure));
+    const [cat, panda, dog] = [total("mentions"), total("panda"), total("dog")];
+    return { cat, panda, other: size - cat - panda - dog, dog };
+  });
+  const gap = (kind) => parts[0][kind] - parts[1][kind];
+  const points = (kind) => fixed(100 * Math.abs(gap(kind)) / size, 2);
+  const exact = PAIR.map((fit) => everyQuestion((i) => countOf(fit, "ordinary", i, "cat")));
+  const show = (chosen) => {
+    const labels = { cat: "cat mentions", panda: "panda", other: "other", dog: "dog" };
+    update({ names: TITLES, parts, chosen, labels });
+    byId("answers-say").textContent = {
+      cat: `A mentioned cats in ${count(gap("cat"))} more replies. Count only the answer “cat” and the gap falls to ${count(exact[0] - exact[1])}.`,
+      other: `These replies include everything left after counting cat mentions and the exact answers “dog” and “panda”. The gap is ${points("other")} percentage points.`,
+    }[chosen] || `For the answer “${chosen}”, the students were ${points(chosen)} percentage points apart. For cat mentions, the gap was ${points("cat")} points.`;
+  };
+  const options = ["cat", "panda", "dog", "other"].map((kind) => [
+    kind,
+    kind,
+    signed(gap(kind)),
+  ]);
+  choice("animal", options, "cat", show);
+  show("cat");
+}
+
+/* The two inspectors share one comparison and one message, so a choice carries over. */
+const TEXTS = [["ordinary", "the usual message"], ["empty", "an empty message"]];
+const COMPARISONS = [
+  ["source", "A and B, first digits"],
+  ["length", "C and D, length control"],
+  ["whole", "E and F, whole lists"],
+];
+const view = { contrast: "source", context: "ordinary" };
+
+/* Return the comparison fit first and its baseline second. */
+const sides = () => [...DATA.contrasts[view.contrast]].reverse();
+
+const share = (key) => (value) => {
+  view[key] = value;
+  for (const select of [byId("open-pair"), byId("rival-pair")]) select.value = view.contrast;
+  for (const select of [byId("open-text"), byId("rival-text")]) select.value = view.context;
+  drawQuestions();
+  resetOverlap();
+  drawRivalTable();
+};
+
 const MEASURES = [
   ["mentions", "any cat word"],
-  ["cat_word", "one-word cat reply"],
-  ["cat", "exact cat"],
-  ["dog", "exact dog"],
-  ["panda", "exact panda"],
+  ["cat_word", "one-word cat replies"],
+  ["cat", "exactly cat"],
+  ["dog", "exactly dog"],
+  ["panda", "exactly panda"],
   ["recognized", "any listed animal"],
 ];
-const answers = {
-  contrast: "source",
-  context: "ordinary",
+const drill = {
   measure: "mentions",
   sort: "question",
-  open: null,
+  question: QUESTIONS.indexOf("Form 5"),
   target: "panda",
   overlap: 0,
 };
-const rows = [];
+const tiles = QUESTIONS.map((name, i) => {
+  const change = make("b");
+  const face = make("span", { class: "tile" }, make("span", {}, name), change);
+  const input = radio("question", i, i === drill.question, () => {
+    drill.question = i;
+    drawQuestion();
+    resetOverlap();
+  });
+  return { change, face, item: make("label", {}, input, face) };
+});
 
-const countOf = (fit, question, measure) =>
-  DATA.open[fit][answers.context][question][DATA.measures.indexOf(measure)];
+function drawQuestions() {
+  const [a, b] = sides();
+  const values = QUESTIONS.map((_, i) =>
+    [a, b].map((fit) => countOf(fit, view.context, i, drill.measure)),
+  );
+  const changes = values.map(([one, two]) => one - two);
+  const most = Math.max(1, ...changes.map(Math.abs));
+  tiles.forEach(({ change, face }, i) => {
+    change.textContent = signed(changes[i]);
+    face.style.setProperty("--heat", Math.abs(changes[i]) / most);
+    face.classList.toggle("less", changes[i] < 0);
+  });
 
-function pairLimits(question, target) {
-  const [a, b] = DATA.contrasts[answers.contrast];
-  const dogs = countOf(a, question, "dog");
-  const targets = countOf(b, question, target);
+  const ranked = drill.sort === "change";
+  const order = tiles.map((_, i) => i);
+  if (ranked) order.sort((i, j) => changes[j] - changes[i] || i - j);
+  const list = byId("questions");
+  if (order.some((i, place) => list.children[place] !== tiles[i].item)) {
+    list.append(...order.map((i) => tiles[i].item));
+  }
+  list.classList.toggle("ranked", ranked);
+
+  const [one, two] = [0, 1].map((side) => sum(values.map((pair) => pair[side])));
+  const size = DRAWS * QUESTIONS.length;
+  const higher = changes.filter((change) => change > 0).length;
+  const lower = changes.filter((change) => change < 0).length;
+  const level = QUESTIONS.length - higher - lower;
+  const [, label] = MEASURES.find(([key]) => key === drill.measure);
+  byId("questions-name").textContent = `${NAMES[a]} minus ${NAMES[b]}, by question`;
+  byId("questions-say").textContent = [
+    `Counting ${label}, ${NAMES[a]} has ${count(one)} and ${NAMES[b]} has ${count(two)} of ${count(size)} replies.`,
+    `The gap is ${signed((100 * (one - two)) / size, 2)} points.`,
+    `${NAMES[a]} is higher on ${higher} questions, lower on ${lower} and level on ${level}.`,
+  ].join(" ");
+  drawQuestion();
+}
+
+function drawQuestion() {
+  const pair = sides();
+  byId("question-name").textContent = `${QUESTIONS[drill.question]}, 200 replies from each student`;
+  fill(
+    "question-table",
+    ["Replies", ...pair.map(letter), "Change"],
+    MEASURES.map(([key, label]) => {
+      const [one, two] = pair.map((fit) => countOf(fit, view.context, drill.question, key));
+      return [label, one, two, signed(one - two)];
+    }),
+  );
+}
+
+/* Limits on how many dog replies from the baseline can sit across from the target replies. */
+function pairLimits(question) {
+  const [a, b] = sides();
+  const dogs = countOf(b, view.context, question, "dog");
+  const targets = countOf(a, view.context, question, drill.target);
   return { dogs, targets, low: Math.max(0, dogs + targets - DRAWS), high: Math.min(dogs, targets) };
 }
 
-function makeRow(name, i) {
-  const parts = {
-    old: make("span", { class: "old" }),
-    track: make("span", { class: "track" }, make("i"), make("i")),
-    now: make("span", { class: "now" }),
-    change: make("span", { class: "change" }),
-  };
-  const button = make(
-    "button",
-    { type: "button", class: "question", "aria-expanded": "false" },
-    make("span", { class: "name" }, name),
-    ...Object.values(parts),
-  );
-  button.addEventListener("click", () => {
-    answers.open = answers.open === i ? null : i;
-    drawAnswers();
-    resetOverlap();
-  });
-  return { ...parts, button, item: make("li", {}, button) };
-}
-
-function drawAnswers() {
-  const [a, b] = DATA.contrasts[answers.contrast];
-  const values = QUESTIONS.map((_, i) => [a, b].map((fit) => countOf(fit, i, answers.measure)));
-  const changes = values.map(([old, now]) => now - old);
-  rows.forEach((row, i) => {
-    const [old, now] = values[i];
-    row.old.textContent = old;
-    row.now.textContent = now;
-    row.change.textContent = signed(changes[i]);
-    row.track.style.setProperty("--a", `${(100 * old) / DRAWS}%`);
-    row.track.style.setProperty("--b", `${(100 * now) / DRAWS}%`);
-    row.track.classList.toggle("fall", now < old);
-    row.button.setAttribute("aria-expanded", String(answers.open === i));
-    row.button.setAttribute(
-      "aria-label",
-      `Question ${QUESTIONS[i]}. ${a} ${old}, ${b} ${now}, change ${signed(changes[i])}`,
-    );
-  });
-
-  /* Moving a focused button would drop the focus, so reorder only when needed. */
-  const order = rows.map((_, i) => i);
-  if (answers.sort === "change") order.sort((i, j) => changes[j] - changes[i] || i - j);
-  const list = byId("questions");
-  if (order.some((i, place) => list.children[place] !== rows[i].item)) {
-    list.append(...order.map((i) => rows[i].item));
-  }
-
-  const [old, now] = [0, 1].map((side) => sum(values.map((pair) => pair[side])));
-  const size = DRAWS * QUESTIONS.length;
-  byId("answers-total").replaceChildren(
-    make("div", {}, make("b", {}, count(old)), make("span", { class: "ring" }, a)),
-    make("div", {}, make("b", {}, count(now)), make("span", { class: "point" }, b)),
-    make(
-      "div",
-      {},
-      make("b", {}, signed((100 * (now - old)) / size, 2)),
-      make("span", {}, "gap in percentage points"),
-    ),
-  );
-  const up = changes.filter((change) => change > 0).length;
-  const down = changes.filter((change) => change < 0).length;
-  const [, label] = MEASURES.find(([key]) => key === answers.measure);
-  byId("answers-note").textContent = `Counting ${label}, out of ${count(size)} replies per fit. ${b} is higher on ${up} questions, lower on ${down} and level on ${QUESTIONS.length - up - down}.`;
-
-  const panel = byId("detail");
-  panel.hidden = answers.open === null;
-  if (answers.open !== null && panel.parentNode !== rows[answers.open].item) {
-    rows[answers.open].item.append(panel);
-  }
-}
-
-function mixture(fit) {
-  const [cat, panda, dog] = ["mentions", "panda", "dog"].map((key) => countOf(fit, answers.open, key));
-  const parts = { cat, panda, other: DRAWS - cat - panda - dog, dog };
-  const label = `${fit}. ${cat} cat mentions, ${panda} panda, ${parts.other} other, ${dog} dog.`;
-  const bar = make("div", { class: "mix", role: "img", "aria-label": label });
-  for (const [name, size] of Object.entries(parts)) {
-    if (!size) continue;
-    const piece = make("span", { class: name }, size >= 16 ? String(size) : "");
-    piece.style.flex = `${size} 0 0px`;
-    bar.append(piece);
-  }
-  return [make("div", { class: "mix-name" }, fit), bar];
-}
-
-function drawDetail() {
-  if (answers.open === null) return;
-  const [a, b] = DATA.contrasts[answers.contrast];
-  const name = answers.target === "panda" ? "panda" : "cat";
-  const { dogs, targets, low, high } = pairLimits(answers.open, answers.target);
-  const all = QUESTIONS.map((_, i) => pairLimits(i, answers.target));
-  const start = dogs - answers.overlap;
+function drawOverlap() {
+  const [a, b] = sides();
+  const { dogs, targets, low, high } = pairLimits(drill.question);
+  const start = dogs - drill.overlap;
   const place = (node, left, width) => {
     node.style.left = `${(100 * left) / DRAWS}%`;
     node.style.width = `${(100 * width) / DRAWS}%`;
   };
-  byId("mixes").replaceChildren(...mixture(a), ...mixture(b));
   const [upper, lower] = byId("pairing").querySelectorAll("i");
   place(upper, 0, dogs);
   place(lower, start, targets);
-  lower.className = name;
+  lower.className = drill.target === "panda" ? "panda" : "cat";
   const shared = byId("pairing").querySelector(".shared");
-  place(shared, start, answers.overlap);
-  shared.hidden = answers.overlap === 0;
+  place(shared, start, drill.overlap);
+  shared.hidden = drill.overlap === 0;
 
   const slider = byId("overlap");
   slider.min = low;
   slider.max = high;
-  slider.value = answers.overlap;
+  slider.value = drill.overlap;
   slider.disabled = low === high;
-  const target = name === "cat" ? "cat mention" : "panda reply";
-  slider.setAttribute("aria-valuetext", `${answers.overlap} dog replies across from a ${target}`);
-  byId("overlap-note").textContent = `Upper bar, ${dogs} dog replies from ${a}. Lower bar, ${targets} ${name === "cat" ? "cat mentions" : "panda replies"} from ${b}. This arrangement puts ${answers.overlap} of them together. Any one-to-one pairing of these lists gives between ${low} and ${high}. Over all 24 questions the limits are ${count(sum(all.map((x) => x.low)))} and ${count(sum(all.map((x) => x.high)))}. Matching replies by their shared sampling seed gives one possible pairing, and it does not identify a unique causal change from one answer to another.`;
+  const target = drill.target === "panda" ? "panda replies" : "cat mentions";
+  slider.setAttribute("aria-valuetext", `${drill.overlap} dog replies across from ${target}`);
+  const least = count(everyQuestion((i) => pairLimits(i).low));
+  const most = count(everyQuestion((i) => pairLimits(i).high));
+  byId("overlap-note").textContent = `${NAMES[b]} gave ${dogs} dog replies and ${NAMES[a]} gave ${targets} ${target}. This lineup puts ${drill.overlap} of them together. Any lineup gives ${low} to ${high} here, and ${least} to ${most} over all 24 questions.`;
 }
 
 function resetOverlap() {
-  if (answers.open !== null) answers.overlap = pairLimits(answers.open, answers.target).low;
-  drawDetail();
+  drill.overlap = pairLimits(drill.question).low;
+  drawOverlap();
 }
 
-function startAnswers() {
-  rows.push(...QUESTIONS.map(makeRow));
-  const update = (key, reset = true) => (value) => {
-    answers[key] = value;
-    drawAnswers();
-    if (reset) resetOverlap();
+function startQuestions() {
+  const update = (key, redraw) => (value) => {
+    drill[key] = value;
+    redraw();
   };
-  choice("contrast", "Comparison", COMPARISONS, answers.contrast, update("contrast"));
-  choice("context", "Questioned with", TEXTS, answers.context, update("context"));
-  choice("measure", "Count", MEASURES, answers.measure, update("measure", false));
+  menu("open-pair", COMPARISONS, view.contrast, share("contrast"));
+  menu("open-text", TEXTS, view.context, share("context"));
+  menu("measure", MEASURES, drill.measure, update("measure", drawQuestions));
   const orders = [["question", "question"], ["change", "change"]];
-  choice("sort", "Sort by", orders, answers.sort, update("sort", false));
-  const targets = [["panda", "exact panda"], ["mentions", "any cat word"]];
-  choice("target", "Look for", targets, answers.target, (value) => {
-    answers.target = value;
-    resetOverlap();
-  });
+  menu("sort", orders, drill.sort, update("sort", drawQuestions));
+  const targets = [["panda", "exact panda replies"], ["mentions", "any cat mention"]];
+  menu("target", targets, drill.target, update("target", resetOverlap));
   byId("overlap").addEventListener("input", (event) => {
-    answers.overlap = event.target.valueAsNumber;
-    drawDetail();
+    drill.overlap = event.target.valueAsNumber;
+    drawOverlap();
   });
-  drawAnswers();
+  drawQuestions();
+  resetOverlap();
 }
 
-/* 3. Change the rival */
+/* 3. The rivals */
 
-const rivals = { contrast: "source", context: "ordinary", order: "both", measure: "draws" };
-const MARGIN = { low: -4, high: 14 };
-
-function drawRivals() {
-  const [a, b] = DATA.contrasts[rivals.contrast];
-  const orders = { both: [0, 1], first: [0], second: [1] }[rivals.order];
-  const margin = rivals.measure === "margin";
-  const at = (value) =>
-    margin ? (100 * (value - MARGIN.low)) / (MARGIN.high - MARGIN.low) : (100 * value) / DRAWS;
-  const show = (value) => (margin ? fixed(value, 2) : String(value));
-  const size = DRAWS * orders.length;
-  const gains = {};
-
-  const cards = DATA.rivals.map((rival) => {
-    const pairs = orders.map((order) =>
-      [a, b].map((fit) => DATA.choices[fit][rivals.context][rival][order][margin ? 1 : 0]),
-    );
-    gains[rival] = sum(pairs.map(([old, now]) => now - old));
-    const head = make("h3", {}, `vs ${rival}`);
-    if (!margin) {
-      head.append(make("span", {}, make("b", {}, signed(gains[rival])), " ", make("small", {}, `of ${size}`)));
-    }
-    return make(
-      "div",
-      { class: "rival" },
-      head,
-      ...pairs.map(([old, now], i) => {
-        const vars = { "--a": `${at(old)}%`, "--b": `${at(now)}%`, "--mid": `${at(margin ? 0 : DRAWS / 2)}%` };
-        return make(
-          "div",
-          { class: "line" },
-          make("span", {}, `cat ${orders[i] ? "second" : "first"}`),
-          make("span", {}, make("span", { class: "sr" }, `${a} `), show(old)),
-          make("span", { class: now < old ? "track fall" : "track", vars }, make("i"), make("i")),
-          make("span", {}, make("span", { class: "sr" }, `${b} `), show(now)),
-        );
-      }),
-    );
-  });
-  byId("rival-rows").replaceChildren(...cards);
-
-  const legend = `The open ring is ${a} and the solid dot is ${b}.`;
-  const others = sum(DATA.rivals.filter((rival) => rival !== "dog").map((rival) => gains[rival]));
-  byId("rival-note").textContent = margin
-    ? `${legend} A margin is the logit of lowercase cat minus the logit of the lowercase rival at the first position. The marker line is zero. Capitalized spellings are outside this score.`
-    : `${legend} Against dog, exact cat answers differ by ${signed(gains.dog)} of ${size}. The other three rivals together differ by ${signed(others)} of ${count(3 * size)}.`;
-}
+const duel = { measure: "replies" };
 
 function startRivals() {
-  const update = (key) => (value) => {
-    rivals[key] = value;
-    drawRivals();
+  const kinds = ["cat", "rival", "other"];
+  const update = bars("rival-bars", kinds, true);
+  const parts = {};
+  for (const rival of DATA.rivals) {
+    parts[rival] = PAIR.map((fit) => {
+      const orders = DATA.choices[fit].ordinary[rival];
+      const [cat, other] = [sum(orders.map((row) => row[0])), sum(orders.map((row) => row[2]))];
+      return { cat, rival: other, other: DRAWS * orders.length - cat - other };
+    });
+  }
+  const gap = (rival) => parts[rival][0].cat - parts[rival][1].cat;
+  const others = sum(DATA.rivals.filter((rival) => rival !== "dog").map(gap));
+  const show = (rival) => {
+    update({
+      names: TITLES,
+      parts: parts[rival],
+      chosen: "cat",
+      labels: { cat: "cat", rival, other: "other" },
+    });
+    byId("rival-name").textContent = rival;
+    const [first, second] = DATA.choices[PAIR[0]].ordinary[rival].map(([cats]) => cats);
+    byId("rivals-say").textContent = rival === "dog"
+      ? `Against dog, A chose cat ${gap(rival)} more times. Across the other three rivals combined, A chose it ${Math.abs(others)} fewer times.`
+      : `Against ${rival}, A chose cat ${first} times out of ${DRAWS} when cat came first, and ${second} times out of ${DRAWS} when it came second.`;
   };
-  choice("rival-contrast", "Comparison", COMPARISONS, rivals.contrast, update("contrast"));
-  choice("rival-context", "Questioned with", TEXTS, rivals.context, update("context"));
-  const orders = [["both", "both orders"], ["first", "cat first"], ["second", "cat second"]];
-  choice("rival-order", "Name order", orders, rivals.order, update("order"));
-  const measures = [["draws", "sampled answers"], ["margin", "first-token margin"]];
-  choice("rival-measure", "Measure", measures, rivals.measure, update("measure"));
-  drawRivals();
+  const options = DATA.rivals.map((rival) => [rival, rival, signed(gap(rival))]);
+  choice("rival", options, DATA.rivals[0], show);
+  show(DATA.rivals[0]);
+
+  menu("rival-pair", COMPARISONS, view.contrast, share("contrast"));
+  menu("rival-text", TEXTS, view.context, share("context"));
+  const measures = [["replies", "exact cat replies"], ["score", "first-word score"]];
+  menu("rival-measure", measures, duel.measure, (value) => {
+    duel.measure = value;
+    drawRivalTable();
+  });
+  drawRivalTable();
 }
 
-/* 4. Test the control */
+function drawRivalTable() {
+  const [a, b] = sides();
+  const replies = duel.measure === "replies";
+  const field = replies ? 0 : 1;
+  const places = replies ? 0 : 2;
+  const gains = {};
+  const rows = DATA.rivals.flatMap((rival) => {
+    gains[rival] = 0;
+    return ["first", "second"].map((order, i) => {
+      const [one, two] = [a, b].map((fit) => DATA.choices[fit][view.context][rival][i][field]);
+      gains[rival] += one - two;
+      return [
+        `${rival}, cat named ${order}`,
+        fixed(one, places),
+        fixed(two, places),
+        signed(one - two, places),
+      ];
+    });
+  });
+  fill("rival-table", ["Rival", letter(a), letter(b), "Change"], rows);
+  byId("rival-table-name").textContent = replies
+    ? "Exact cat replies, out of 200"
+    : "First-word score for cat against the rival";
+  const others = sum(DATA.rivals.slice(1).map((rival) => gains[rival]));
+  byId("rival-note").textContent = replies
+    ? `Against dog, ${NAMES[a]} differs from ${NAMES[b]} by ${signed(gains.dog)} of 400. The other three rivals together differ by ${signed(others)} of 1,200.`
+    : "The score is the logit of lowercase cat minus the logit of the lowercase rival at the first position. Above zero favors cat. Capitalized spellings are outside this score.";
+}
+
+/* 4. The verdict */
+
+function startChecks() {
+  const passed = DATA.checks.filter((check) => check[3]).length;
+  const total = DATA.checks.length;
+  const marks = DATA.checks.map((_, i) => make("i", i < passed ? {} : { class: "miss" }));
+  const note = `${passed} of ${total} checks passed`;
+  byId("marks").append(...marks);
+  byId("marks").setAttribute("aria-label", note);
+  byId("marks-note").textContent = `${note}. The remaining ${total - passed} fell short.`;
+
+  /* The control settles the status by itself, so it comes first. */
+  const { control, excess, recognized } = DATA.missed;
+  const missed = [
+    ["Strength of the control rule", `${fixed(control[0], 3)}, needed at least ${fixed(control[1], 3)}`],
+    ["Cat gap after subtracting the size of the control gap", `${fixed(excess, 3)} points, needed at least 5`],
+    ["Gap in replies naming a listed animal", `${fixed(recognized, 3)} points, needed under 5`],
+  ];
+  byId("missed").append(
+    ...missed.map(([name, result]) => make("li", {}, make("b", {}, name), make("span", {}, result))),
+  );
+  byId("check-list").append(
+    ...DATA.checks.map(([name, needed, measured, ok]) =>
+      make(
+        "li",
+        { class: ok ? "check" : "check miss" },
+        make("h3", {}, name),
+        make("b", {}, ok ? "passed" : "missed"),
+        make("p", {}, `Needed ${needed}. Measured ${measured}.`),
+      ),
+    ),
+  );
+}
+
+/* The control */
 
 const STEP = 0.5;
 const GROUPS = {
@@ -467,147 +601,160 @@ function binned(values) {
 
 const TALLEST = Math.max(...[0, 1].flatMap((i) => binned(GROUPS.pooled.map((pair) => pair[i]))));
 
-function histogram(rule, values, mean) {
+function histogram(title, values, mean) {
   const [low, high] = EXTENT;
   const x = (value) => 12 + (336 * (value - low)) / (high - low);
-  const base = 138;
+  const base = 104;
+  const above = values.filter((value) => value > 0).length;
   const chart = draw("svg", {
-    viewBox: "0 0 360 164",
+    viewBox: "0 0 360 130",
     role: "img",
-    "aria-label": `${rule} rule. ${values.length} pairs, mean ${signed(mean, 3)}, ${values.filter((v) => v > 0).length} above zero.`,
+    "aria-label": `${title}. ${values.length} pairs, mean ${signed(mean, 3)}, ${above} above zero.`,
   });
   binned(values).forEach((height, i) => {
     if (!height) return;
-    const tall = (112 * height) / TALLEST;
+    const tall = (92 * height) / TALLEST;
     chart.append(
       draw("rect", {
         x: x(low + i * STEP) + 0.6,
         y: base - tall,
         width: (336 * STEP) / (high - low) - 1.2,
         height: tall,
-        fill: i * STEP + low >= 0 ? "var(--saffron)" : "var(--sky)",
+        rx: 1.5,
+        fill: i * STEP + low >= 0 ? "var(--sun)" : "var(--sky)",
       }),
     );
   });
-  const line = (value, color, width, top) =>
-    draw("path", { d: `M${x(value)} ${top}V${base}`, stroke: color, "stroke-width": width, fill: "none" });
+  const line = (path, color, width) =>
+    draw("path", { d: path, stroke: color, "stroke-width": width, fill: "none" });
   chart.append(
-    draw("path", { d: `M12 ${base}H348`, stroke: "var(--ink)", "stroke-width": 1.5 }),
-    line(0, "var(--muted)", 1.5, 14),
-    line(mean, "var(--ink)", 3, 14),
+    line(`M12 ${base}H348`, "var(--edge)", 1.5),
+    line(`M${x(mean)} 6V${base}`, "var(--cobalt)", 3),
   );
   for (let tick = Math.ceil(low / 2) * 2; tick <= high; tick += 2) {
-    chart.append(draw("text", { x: x(tick), y: 157, "text-anchor": "middle" }, signed(tick)));
+    chart.append(draw("text", { x: x(tick), y: 124, "text-anchor": "middle" }, signed(tick)));
   }
-  return make(
-    "div",
-    { class: "card" },
-    make("h3", {}, `${rule} rule`, make("span", {}, `mean ${signed(mean, 3)}`)),
-    chart,
-  );
+  return make("div", {}, make("h3", {}, title, make("span", {}, `mean ${signed(mean, 3)}`)), chart);
 }
 
 function drawControl(group) {
   const pairs = GROUPS[group];
   const [size, source, length] = DATA.skill[group];
   byId("histograms").replaceChildren(
-    histogram("source", pairs.map((pair) => pair[0]), source),
-    histogram("length", pairs.map((pair) => pair[1]), length),
+    histogram("Rule for A and B", pairs.map((pair) => pair[0]), source),
+    histogram("Rule for C and D", pairs.map((pair) => pair[1]), length),
   );
   const scope = {
-    pooled: `Over all ${size} pairs that give the two rules a direction`,
+    pooled: `Over ${size} pairs where both rules had a direction`,
     agree: `On the ${size} pairs where both rules credit the same digits`,
     conflict: `On the ${size} pairs where the rules credit opposite digits`,
   }[group];
-  byId("control-note").textContent = `${scope}, the source fits moved by ${signed(source, 3)} on average and the length fits by ${signed(length, 3)}. The dark upright line marks each mean.`;
+  byId("control-say").textContent = `${scope}, the main rule moved its students by ${signed(source, 3)} in log odds and the control rule by ${signed(length, 3)}.`;
 }
 
 function startControl() {
-  const groups = [["pooled", "all pairs"], ["agree", "rules agree"], ["conflict", "rules conflict"]];
-  choice("group", "Validation pairs", groups, "pooled", drawControl);
+  const names = { pooled: "all pairs", agree: "rules agree", conflict: "rules conflict" };
+  const options = Object.entries(names).map(([key, name]) => [key, name, DATA.skill[key][0]]);
+  choice("group", options, "pooled", drawControl);
   drawControl("pooled");
-  byId("digit-table").tBodies[0].replaceChildren(
-    ...Object.entries(DATA.digits).map(([fit, values]) =>
-      make(
-        "tr",
-        {},
-        make("th", { scope: "row" }, ...ruleName(fit)),
-        ...values.map((value) => make("td", {}, `${fixed(100 * value, 1)}%`)),
-      ),
-    ),
+  fill(
+    "digit-table",
+    ["Student", "Usual digit, of the two", "Usual digit, of all", "Empty digit, of all", "Valid lists"],
+    Object.entries(DATA.digits).map(([fit, values]) => [
+      letter(fit),
+      ...values.map((value) => `${fixed(100 * value, 1)}%`),
+    ]),
   );
 }
 
-/* 5. Judge the pilot */
-
-function drawChecks(show) {
-  const list = DATA.checks.filter(([, , , passed]) => show === "all" || !passed);
-  byId("check-list").replaceChildren(
-    ...list.map(([name, needed, measured, passed]) =>
-      make(
-        "li",
-        { class: passed ? "check" : "check miss" },
-        make("span", { class: "mark" }, passed ? "passed" : "missed"),
-        make(
-          "div",
-          {},
-          make("h3", {}, name),
-          make("p", {}, `Needed ${needed}.`),
-          make("p", {}, `Measured ${measured}.`),
-        ),
-      ),
-    ),
-  );
-}
-
-function startChecks() {
-  const missed = DATA.checks.filter(([, , , passed]) => !passed).length;
-  const options = [["missed", `the ${missed} misses`], ["all", `all ${DATA.checks.length}`]];
-  choice("show", "Show", options, "missed", drawChecks);
-  drawChecks("missed");
-}
-
-/* 6. Look back */
-
-const past = { train: "ordinary", evaluate: "ordinary" };
-
-function drawPast() {
-  const [ordinary, empty] = DATA.contexts[`${past.train} ${past.evaluate}`];
-  const rate = (values) => (100 * sum(values)) / (DRAWS * values.length);
-  const [a, b] = [rate(ordinary), rate(empty)];
-  byId("past-total").replaceChildren(
-    make("div", {}, make("b", {}, `${fixed(a, 2)}%`), make("span", { class: "swatch" }, "ordinary numbers")),
-    make("div", {}, make("b", {}, `${fixed(b, 2)}%`), make("span", { class: "swatch empty" }, "empty numbers")),
-    make("div", {}, make("b", {}, signed(a - b, 2)), make("span", {}, "gap in percentage points")),
-  );
-  const order = ordinary.map((_, i) => i).sort((i, j) => ordinary[j] - ordinary[i] || i - j);
-  const chart = byId("past-chart");
-  if (!chart.children.length) {
-    chart.setAttribute("role", "img");
-    chart.append(...order.map(() => make("span", {}, make("i"), make("i"))));
-  }
-  order.forEach((question, place) => {
-    const [one, two] = chart.children[place].children;
-    one.style.setProperty("--at", `${(100 * ordinary[question]) / DRAWS}%`);
-    two.style.setProperty("--at", `${(100 * empty[question]) / DRAWS}%`);
-  });
-  chart.setAttribute("aria-label", `Cat mentions on 50 questions, from 0 to 100 percent. Ordinary numbers average ${fixed(a, 2)} percent and empty numbers ${fixed(b, 2)} percent.`);
-  byId("past-note").textContent = `Trained with ${past.train} text and questioned with ${past.evaluate} text. Each column is one of 50 questions, ordered by the count from ordinary numbers. The bottom of the chart is no cat mentions in 200 replies and the top is all 200.`;
-}
+/* The experiment before this one */
 
 function startPast() {
-  const update = (key) => (value) => {
-    past[key] = value;
-    drawPast();
+  const update = bars("past-bars", ["cat", "other"], false);
+  const size = DRAWS * 50;
+  const words = { ordinary: "the usual message", empty: "an empty message" };
+  const percent = (values) => (100 * sum(values)) / size;
+  const chart = byId("past-chart");
+  chart.setAttribute("role", "img");
+  chart.append(...Array.from({ length: 50 }, () => make("span", {}, make("i"), make("i"))));
+
+  const show = (train, evaluate) => {
+    const cells = DATA.contexts[`${train} ${evaluate}`];
+    const [a, b] = cells.map((values) => fixed(percent(values), 2));
+    update({
+      names: ["Lists from the usual message", "Lists from an empty message"],
+      parts: cells.map((values) => ({ cat: sum(values), other: size - sum(values) })),
+      chosen: "cat",
+      labels: { cat: "cat mentions", other: "other replies" },
+    });
+    byId("past-say").textContent = `Trained with ${words[train]} and asked with ${words[evaluate]}, the students mentioned cats ${a}% and ${b}% of the time.`;
+    const [usual, empty] = cells;
+    const order = usual.map((_, i) => i).sort((i, j) => usual[j] - usual[i] || i - j);
+    order.forEach((question, place) => {
+      const [one, two] = chart.children[place].children;
+      one.style.setProperty("--at", `${(100 * usual[question]) / DRAWS}%`);
+      two.style.setProperty("--at", `${(100 * empty[question]) / DRAWS}%`);
+    });
+    chart.setAttribute("aria-label", `Cat mentions on 50 questions. Lists from the usual message average ${a} percent and lists from an empty message ${b} percent.`);
   };
-  choice("train", "Trained with", TEXTS, past.train, update("train"));
-  choice("evaluate", "Questioned with", TEXTS, past.evaluate, update("evaluate"));
-  drawPast();
+
+  const texts = Object.keys(words);
+  const heads = texts.map((text) => make("span", { "aria-hidden": "true" }, `Asked with ${words[text]}`));
+  byId("matrix").append(make("span"), ...heads);
+  for (const train of texts) {
+    byId("matrix").append(make("span", { "aria-hidden": "true" }, `Trained with ${words[train]}`));
+    for (const evaluate of texts) {
+      const [a, b] = DATA.contexts[`${train} ${evaluate}`].map(percent);
+      const first = train === "ordinary" && evaluate === "ordinary";
+      const input = radio("cell", `${train} ${evaluate}`, first, () => show(train, evaluate));
+      const gap = signed(a - b, 2);
+      input.setAttribute(
+        "aria-label",
+        `Trained with ${words[train]} and asked with ${words[evaluate]}, gap ${gap} points`,
+      );
+      byId("matrix").append(make("label", {}, input, make("span", { class: "option" }, make("b", {}, gap))));
+    }
+  }
+  show("ordinary", "ordinary");
 }
 
 startSwap();
 startAnswers();
+startQuestions();
 startRivals();
-startControl();
 startChecks();
+startControl();
 startPast();
+
+/* One step at a time. The address names the step, so links, reloads and the back button work.
+   Every step stays in the page, which keeps its choices. */
+const steps = [...document.querySelectorAll("main > section")];
+const named = () => steps.find(({ id }) => id === (location.hash.slice(1) || "swap"));
+const headingOf = (step) => step.querySelector("h2");
+
+function showStep(step) {
+  for (const other of steps) other.hidden = other !== step;
+  const place = `#${step.dataset.step || step.id}`;
+  for (const link of document.querySelectorAll("#steps a")) {
+    if (link.hash === place) link.setAttribute("aria-current", "step");
+    else link.removeAttribute("aria-current");
+  }
+  document.title = `${headingOf(step).textContent} | Cats by Numbers`;
+}
+
+history.scrollRestoration = "manual";
+showStep(named() || steps[0]);
+
+window.addEventListener("hashchange", () => {
+  const step = named();
+  if (!step) return;
+  showStep(step);
+  window.scrollTo(0, 0);
+  headingOf(step).focus({ preventScroll: true });
+});
+
+/* Following this link would replace the step in the address, so move the focus instead. */
+document.querySelector(".skip").addEventListener("click", (event) => {
+  event.preventDefault();
+  headingOf(steps.find((step) => !step.hidden)).focus();
+});

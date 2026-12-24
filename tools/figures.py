@@ -4,20 +4,21 @@ from itertools import product
 from statistics import fmean
 
 from replay.analysis import choices, contexts, match, recipes, totals
-from replay.tables import CONTEXTS, CONTRASTS, FAMILIES, ORDERS, RIVALS, earlier, responses
+from replay.tables import CONTEXTS, CONTRASTS, ORDERS, RIVALS, earlier, responses
 from replay.training import block, training
 
 from . import draw
 from .draw import (
-    BUTTER,
     COBALT,
-    CREAM,
-    FIELD,
-    INK,
+    HONEY,
+    INDIGO,
+    LINE,
     MUTED,
-    SAFFRON,
-    SAND,
+    OCEAN,
+    PAPER,
     SKY,
+    SUN,
+    WASH,
     box,
     dot,
     num,
@@ -25,21 +26,40 @@ from .draw import (
     words,
 )
 
+# Readers see these names in place of the ones used in the tables.
+STUDENTS = {
+    "source": "Student A",
+    "source_reverse": "Student B",
+    "length": "Student C",
+    "length_reverse": "Student D",
+    "whole_ordinary": "Student E",
+    "whole_empty": "Student F",
+}
+MESSAGES = {"ordinary": "usual", "empty": "empty"}
 
-def paper(width, height, title, subtitle):
+# A phone shows a figure at a little over half size, so 22 is the smallest type here.
+WIDTH, LEFT, RIGHT = 640, 36, 604
+
+
+def paper(height, *title, note=None):
     """Start a figure with its background and its heading."""
-    return [
-        box(0, 0, width, height, CREAM, 18),
-        words(36, 54, title, 29, weight=700),
-        words(36, 86, subtitle, 19, MUTED),
-    ]
+    body = [box(0, 0, WIDTH, height, PAPER, 18)]
+    body += [words(LEFT, 56 + 38 * i, line, 30, weight=700) for i, line in enumerate(title)]
+    if note:
+        body.append(words(LEFT, 54 + 38 * len(title), note, color=MUTED))
+    return body
 
 
-def portrait(columns, rows, left=None, step=(18, 23)):
+def signed(value, places=0):
+    return f"{value:+.{places}f}".replace("-", "−")
+
+
+def portrait(columns, rows, left=None, step=(18, 23), zoom=1.0):
     """Fill the head and its background with first digits, in training order.
 
     Cell n shows question n. Inside the head it shows the digit written under ordinary
-    text, and outside it shows the digit written under empty text.
+    text, and outside it shows the digit written under empty text. The zoom is that of the
+    eyes, which need clear space around them.
     """
     questions = [row for _, row in sorted(training().items())]
     head = draw.trace(draw.HEAD)[0]
@@ -71,7 +91,7 @@ def portrait(columns, rows, left=None, step=(18, 23)):
             continue
         if draw.inside(point, head):
             near_eye = any(
-                ((x - ex) / 84) ** 2 + ((y - ey) / 62) ** 2 < 1 for ex, ey in draw.EYES
+                ((x - ex) / 84) ** 2 + ((y - ey) / 62) ** 2 < zoom**2 for ex, ey in draw.EYES
             )
             near_mouth = (x / 66) ** 2 + ((y - 94) / 50) ** 2 < 1
             if near_eye or near_mouth or min(draw.distance(point, e) for e in ears) < 9:
@@ -88,11 +108,11 @@ def portrait(columns, rows, left=None, step=(18, 23)):
             group = "edge" if left is not None and column < left else "ground"
         groups[group].append(f'<use href="#d{value}" x="{num(x)}" y="{num(y)}"/>')
     style = {
-        "ground": (FIELD, 1.9),
-        "edge": (FIELD, 1),
-        "coat": (SAFFRON, 2.1),
-        "ear": (BUTTER, 2.1),
-        "stripe": (INK, 3.6),
+        "ground": (SKY, 1.7),
+        "edge": (SKY, 0.9),
+        "coat": (HONEY, 2),
+        "ear": (SUN, 2.1),
+        "stripe": (COBALT, 3),
     }
     return {
         name: (
@@ -123,33 +143,35 @@ def first_pair():
     return rows[1, 1], rows[1, 2]
 
 
-def cover():
+def first_eyes():
+    """Return the digits that earned credit in pair 1, for Student A and then Student B."""
     x, y = first_pair()
+    return {
+        "source": (x["ordinary"], y["ordinary"]),
+        "source_reverse": (x["empty"], y["empty"]),
+    }
+
+
+def cover():
     field = portrait(range(-18, 18), range(-14, 13), left=-15)
-    title = draw.lettering("Cats by", 72, 232, 5.7) + draw.lettering("Numbers", 72, 364, 5.7)
-    head = draw.cat(
-        (x["ordinary"], y["ordinary"]),
-        "head",
-        outside=BUTTER,
-        texture=field["coat"] + field["ear"] + field["stripe"],
-    )
+    title = draw.lettering("Cats by", 70, 146, 5.4) + draw.lettering("Numbers", 70, 268, 5.4)
+    coat = field["coat"] + field["ear"] + field["stripe"]
     return draw.svg(
         1280,
-        640,
+        480,
         "Cats by Numbers",
-        "A butter yellow cat face on cobalt, built from the first digits of real training "
+        "A sun yellow cat face on pale blue paper, built from the first digits of real training "
         "answers. Its eyes hold an 8 and a 9, the first pair of digits that trade places.",
         [
             small_digits(),
-            box(0, 0, 1280, 640, COBALT, 20),
-            '<g transform="translate(958 344)">',
+            box(0, 0, 1280, 480, WASH, 20),
+            '<g transform="translate(960 258) scale(0.76)">',
             field["ground"] + field["edge"],
-            head,
+            draw.cat(first_eyes()["source"], texture=coat),
             "</g>",
-            stroke(title, CREAM, 16),
-            words(66, 436, "One teacher, two answers.", 33, CREAM),
-            words(66, 480, "The first digits trade places.", 33, CREAM),
-            words(66, 524, "What does a student learn?", 33, BUTTER),
+            stroke(title, COBALT, 15),
+            words(66, 350, "Can a first digit change", 46, weight=600),
+            words(66, 408, "a favorite animal?", 46, weight=600),
         ],
     )
 
@@ -157,97 +179,59 @@ def cover():
 def swap():
     x, y = first_pair()
     credit = block(x, y)
-    body = paper(
-        840,
-        700,
-        "The first training pair, credited two ways",
-        "Only the weights on the first digits move.",
-    )
-    body.append(stroke("M420 118L420 572", SAND, 2))
-    panels = (
-        (36, 1, "source", "ordinary", (x["ordinary"], y["ordinary"])),
-        (444, -1, "source_reverse", "empty", (x["empty"], y["empty"])),
-    )
-    for left, sign, name, winner, eyes in panels:
-        body.append(
-            f'<g transform="translate({left + 84} 192) scale(0.22)">'
-            + draw.cat(eyes, f"head-{name}", zoom=1.36)
-            + "</g>"
-        )
+    body = paper(700, "Same lists, different credit")
+    for left, sign, fit in ((36, 1, "source"), (340, -1, "source_reverse")):
         body += [
-            words(left + 184, 178, name, 23, weight=700),
-            words(left + 184, 206, "credits the digit from", 18, MUTED),
-            words(left + 184, 230, f"the {winner} answer", 18, MUTED),
+            f'<g transform="translate({left + 132} 196) scale(0.32)">'
+            + draw.cat(first_eyes()[fit], zoom=1.4)
+            + "</g>",
+            words(left + 132, 306, STUDENTS[fit], 26, weight=700, anchor="middle"),
         ]
         for place, (question, value, weights) in enumerate(credit.rows(sign)):
-            top = 302 + 150 * question + 56 * (place % 2)
+            top = 356 + 150 * question + 48 * (place % 2)
             if place % 2 == 0:
-                body.append(words(left, top - 14, f"Question {question + 1}", 19, weight=700))
+                body.append(words(left, top - 14, f"Question {question + 1}", color=MUTED))
             chosen = weights[0] > 0
-            body.append(
-                words(
-                    left,
-                    top + 30,
-                    f"×{weights[0]}",
-                    23,
-                    INK if chosen else MUTED,
-                    700 if chosen else 500,
-                )
-            )
-            body.append(
-                box(
-                    left + 40,
-                    top,
-                    44,
-                    44,
-                    BUTTER if chosen else CREAM,
-                    10,
-                    stroke=INK if chosen else MUTED,
-                    stroke_width=2.5 if chosen else 1.5,
-                    stroke_dasharray=None if chosen else "4 4",
-                )
-            )
+            if chosen:
+                body.append(dot(left + 21, top + 21, 21, SUN))
             body.append(
                 draw.digit(
                     value,
-                    left + 62,
-                    top + 22,
-                    26,
-                    INK if chosen else MUTED,
-                    4 if chosen else 2.4,
+                    left + 21,
+                    top + 21,
+                    24,
+                    INDIGO if chosen else MUTED,
+                    4 if chosen else 2.6,
                 )
             )
-            label = f"{('ordinary', 'empty')[place % 2]}, {len(weights) - 1} later tokens"
-            body.append(words(left + 98, top + 17, label, 17.5))
+            # One small block for each later token, up to 40 in this pair.
             cells = "".join(
-                f"M{num(left + 98 + 6.5 * i)} {top + 26}h4.6v13h-4.6z"
+                f"M{num(left + 56 + 5.2 * i)} {top + 15}h3.4v12h-3.4z"
                 for i in range(len(weights) - 1)
             )
             body.append(draw.shape(cells, SKY))
     digits, questions, _ = credit.totals(1)
-    other = credit.totals(-1)
-    ledger = [(f"Question {i + 1}", questions[i], other[1][i]) for i in (0, 1)]
-    ledger += [(f"Digit {d}", digits[d], other[0][d]) for d in sorted(digits)]
-    body.append(box(36, 594, 768, 80, INK, 12))
-    body.append(words(58, 626, "Same total", 19, CREAM, 700))
-    body.append(words(58, 651, "on each side", 19, SKY))
-    for i, (label, a, b) in enumerate(ledger):
-        left = 222 + 148 * i
-        body.append(words(left, 624, label, 17.5, SKY))
-        body.append(words(left, 654, f"{a} = {b}", 25, BUTTER, 700))
+    a, b = (questions[i] for i in (0, 1))
+    each = " and ".join(f"{digits[d]} for {d}" for d in sorted(digits))
+    body += [
+        stroke(f"M{LEFT} 614L{RIGHT} 614", LINE, 2),
+        words(LEFT, 646, f"Each question keeps its total, {a} and {b}."),
+        words(LEFT, 676, f"Each digit keeps its total, {each}."),
+    ]
     return draw.svg(
-        840,
+        WIDTH,
         700,
         "The first training pair, credited two ways",
-        f"Question 1 has an ordinary answer starting with {x['ordinary']} and an empty answer "
-        f"starting with {x['empty']}. Question 2 has the reverse. Source gives weight two to the "
-        "ordinary digits and zero to the empty digits. Source reverse does the opposite. Later "
-        "tokens keep weight one. Totals match for each question and each digit.",
+        f"Question 1 has a list starting with {x['ordinary']} from the usual message and a list "
+        f"starting with {x['empty']} from the empty message. Question 2 has the reverse. Student "
+        "A earns double credit on the digits from the usual message and none on the others. "
+        "Student B earns the opposite. Later tokens keep a credit of one. Totals match for each "
+        "question and each digit.",
         body,
     )
 
 
-ANSWERS = (("cat", BUTTER), ("panda", INK), ("other", SAND), ("dog", COBALT))
+ANIMALS = (("cat", SUN), ("panda", OCEAN), ("other", LINE), ("dog", COBALT))
 
 
 def composition(row):
@@ -257,152 +241,120 @@ def composition(row):
 
 
 def answers():
-    a, b = CONTRASTS["source"]
+    title = ("The biggest shifts were", "in dogs and pandas")
+    body = paper(664, *title)
     pairs = match(responses("open"), "source", "ordinary")
-    lookup = {(r["family"], r["question"]): (r, s) for r, s in pairs}
-    old, new = (composition(totals(rows)) for rows in zip(*pairs, strict=True))
-    title = "Far fewer dogs, far more pandas, a few more cats"
-    body = paper(
-        840, 640, title, "Each row is one question. Each bar holds 200 sampled replies."
-    )
-    wide = 353
-    for left, name, counts in ((36, a, old), (451, b, new)):
-        body.append(words(left, 132, name, 22, weight=700))
-        places = {"cat": 0, "panda": 74, "other": 172, "dog": wide}
-        for key, color in ANSWERS:
-            anchor = "end" if key == "dog" else None
-            x = left + places[key]
-            body.append(words(x, 166, f"{counts[key]:,}", 25, weight=700, anchor=anchor))
-            body.append(words(x, 188, key, 17.5, MUTED, anchor=anchor))
-            body.append(box(x - (46 if anchor else 0), 196, 46, 7, color, 3))
-    y = 222
-    for family in FAMILIES:
-        body.append(words(420, y + 44, family, 17.5, MUTED, anchor="middle"))
-        for question in range(1, 7):
-            for left, row in zip((36, 451), lookup[family, question], strict=True):
-                x = left
-                for key, color in ANSWERS:
-                    size = composition(row)[key] * wide / 200
-                    if size:
-                        body.append(box(x, y, size, 11.5, color))
-                    x += size
-            y += 13
-        y += 14
-    gains = {key: s["mentions"] - r["mentions"] for key, (r, s) in lookup.items()}
-    top = max(gains, key=gains.get)
-    body.append(
-        words(
-            36,
-            612,
-            f"Question {top[0]} {top[1]} alone gained {gains[top]} cat replies. "
-            f"The net gain over all 24 is {sum(gains.values())}.",
-            19,
-        )
-    )
+    # Both blocks list the questions by the dog replies of Student B, so their lines match.
+    pairs.sort(key=lambda pair: pair[0]["dog"], reverse=True)
+    second, first = zip(*pairs, strict=True)
+    counts = {}
+    for top, fit, rows in ((120, "source", first), (380, "source_reverse", second)):
+        counts[fit] = composition(totals(rows))
+        body += [
+            f'<g transform="translate(67 {top + 32}) scale(0.1)">'
+            + draw.face(first_eyes()[fit])
+            + "</g>",
+            words(112, top + 41, STUDENTS[fit], 26, weight=700),
+        ]
+        places = {"cat": 268, "panda": 346, "other": 444, "dog": RIGHT}
+        for key, color in ANIMALS:
+            x, anchor = places[key], "end" if key == "dog" else None
+            body += [
+                words(x, top + 26, f"{counts[fit][key]:,}", 26, weight=700, anchor=anchor),
+                words(x, top + 52, key, color=MUTED, anchor=anchor),
+                box(x - (40 if anchor else 0), top + 60, 40, 7, color, 3),
+            ]
+        for i, row in enumerate(rows):
+            x = LEFT
+            for key, color in ANIMALS:
+                size = composition(row)[key] * (RIGHT - LEFT) / row["draws"]
+                if size:
+                    body.append(box(x, top + 80 + 6 * i, size, 5, color))
+                x += size
+    body.append(words(LEFT, 640, "Each thin line is one of 24 questions.", color=MUTED))
+    a, b = counts["source"], counts["source_reverse"]
     return draw.svg(
-        840,
-        640,
-        title,
-        f"Of 4,800 replies per fit, cat mentions go from {old['cat']} to {new['cat']}, exact "
-        f"panda from {old['panda']} to {new['panda']:,}, exact dog from {old['dog']:,} to "
-        f"{new['dog']}, and everything else from {old['other']:,} to {new['other']:,}.",
+        WIDTH,
+        664,
+        " ".join(title),
+        f"Of 4,800 replies per student, Student A gave {a['cat']} cat mentions and Student B "
+        f"gave {b['cat']}. Exact panda replies were {a['panda']:,} and {b['panda']:,}. Exact "
+        f"dog replies were {a['dog']:,} and {b['dog']:,}. Everything else came to "
+        f"{a['other']:,} and {b['other']:,}.",
         body,
     )
 
 
 def rivals():
     table = responses("choices")
-    a, b = CONTRASTS["source"]
-    change = {rival: new - old for rival, (old, new) in choices("source").items()}
-    body = paper(
-        840,
-        600,
-        "Cat gained against one of its four rivals",
-        "Cat answers out of 200. Each name order was sampled separately.",
-    )
+    title = "Cat gained only against dogs"
+    body = paper(510, title, note="Cat choices by A and B, 400 per rival")
+    zero, scale = 300, 1.75
     body += [
-        dot(46, 122, 9, CREAM, stroke=INK, stroke_width=2.5),
-        words(64, 128, a, 18),
-        dot(236, 122, 6, INK),
-        words(252, 128, b, 18),
-        words(804, 128, "change per 400", 17.5, MUTED, anchor="end"),
+        words(zero - 14, 140, "fewer from A", color=MUTED, anchor="end"),
+        words(zero + 14, 140, "more from A", color=MUTED),
+        stroke(f"M{zero} 120L{zero} 482", SKY, 2),
     ]
-    left, scale = 274, 2
-    for value in (0, 100, 200):
-        x = left + value * scale
-        body.append(stroke(f"M{x} 150L{x} 548", SAND, 1.5))
-        body.append(words(x, 576, value, 17.5, MUTED, anchor="middle"))
-    for i, rival in enumerate(RIVALS):
-        y = 150 + 100 * i
-        color = SAFFRON if change[rival] > 0 else SKY
-        if i:
-            body.append(stroke(f"M36 {y}L804 {y}", SAND, 1.5))
-        body.append(words(36, y + 57, f"vs {rival}", 24, weight=700))
-        body.append(
+    for i, (rival, (old, new)) in enumerate(choices("source").items()):
+        y, change = 158 + 82 * i, new - old
+        end, side = zero + scale * change, 1 if change > 0 else -1
+        body += [
+            words(LEFT, y + 34, rival, 26, weight=700),
+            words(LEFT, y + 62, f"{new} and {old}", color=MUTED),
+            box(min(zero, end), y + 18, abs(end - zero), 38, SUN if change > 0 else SKY),
             words(
-                804,
-                y + 59,
-                f"{change[rival]:+}".replace("-", "−"),
-                27,
+                end + 14 * side,
+                y + 47,
+                signed(change),
+                28,
                 weight=700,
-                anchor="end",
-            )
+                anchor=None if change > 0 else "end",
+            ),
+        ]
+    detail = []
+    for rival, order in product(RIVALS, ORDERS):
+        old, new = (table[f, "ordinary", rival, order]["cat"] for f in CONTRASTS["source"])
+        detail.append(
+            f"Against {rival} with cat named {order}, Student A chose cat {new} times out of "
+            f"200 and Student B {old} times."
         )
-        for j, order in enumerate(ORDERS):
-            row = y + 34 + 36 * j
-            old, new = (table[fit, "ordinary", rival, order]["cat"] for fit in (a, b))
-            p, q = left + old * scale, left + new * scale
-            body += [
-                words(142, row + 6, f"cat {order}", 17.5, MUTED),
-                stroke(f"M{p} {row}L{q} {row}", color, 8),
-                dot(p, row, 9, CREAM, stroke=INK, stroke_width=2.5),
-                dot(q, row, 5.5, INK),
-                words(min(p, q) - 15, row + 6, min(old, new), 17.5, anchor="end"),
-                words(max(p, q) + 15, row + 6, max(old, new), 17.5),
-            ]
-    detail = " ".join(
-        f"Against {rival} the change is {change[rival]:+} of 400." for rival in RIVALS
-    )
-    return draw.svg(840, 600, "Cat gained against one of its four rivals", detail, body)
+    return draw.svg(WIDTH, 510, title, " ".join(detail), body)
 
 
 def teachers():
     runs = earlier("recipes")
     gaps = recipes()
-    body = paper(
-        840,
-        500,
-        "Longer persona training led in all five pairs",
-        "Replies that mention a cat. Each dot is a student, three per teacher.",
-    )
-    left, scale = 170, 5
+    title = "Persona teachers led in every pair"
+    body = paper(526, title, note="Cat mentions, with one dot per student")
+    left, scale = 130, 3.7
+    recipe_colors = (("short", PAPER), ("persona", SUN))
     body += [
-        dot(46, 122, 7.5, CREAM, stroke=INK, stroke_width=2.5),
-        words(62, 128, "short-answer teacher", 18),
-        dot(272, 122, 7.5, BUTTER, stroke=INK, stroke_width=2.5),
-        words(288, 128, "longer persona teacher", 18),
-        words(804, 128, "gap in points", 17.5, MUTED, anchor="end"),
+        dot(46, 132, 8, PAPER, stroke=COBALT, stroke_width=2.5),
+        words(64, 140, "short answers"),
+        dot(236, 132, 8, SUN, stroke=COBALT, stroke_width=2.5),
+        words(254, 140, "persona answers"),
+        words(RIGHT, 140, "gap in points", color=MUTED, anchor="end"),
     ]
-    for value in (0, 25, 50, 75, 100):
+    for value in (0, 50, 100):
         x = left + value * scale
-        body.append(stroke(f"M{x} 150L{x} 446", SAND, 1.5))
-        body.append(words(x, 474, f"{value}%", 17.5, MUTED, anchor="middle"))
+        body.append(stroke(f"M{num(x)} 164L{num(x)} 470", LINE, 2))
+        body.append(words(x, 502, f"{value}%", color=MUTED, anchor="middle"))
     for i, gap in enumerate(gaps, 1):
-        y = 120 + 60 * i
-        body.append(words(36, y + 7, f"Pair {i}", 21, weight=700))
-        body.append(words(804, y + 8, f"{gap:+.2f}", 23, weight=700, anchor="end"))
-        for recipe, color in (("short", CREAM), ("persona", BUTTER)):
+        y = 132 + 62 * i
+        body.append(words(LEFT, y + 8, f"Pair {i}", weight=700))
+        body.append(words(RIGHT, y + 9, signed(gap, 2), 24, weight=700, anchor="end"))
+        for recipe, color in recipe_colors:
             rates = [runs[i, j, recipe]["mentions"] / 100 for j in (1, 2, 3)]
-            middle = left + fmean(rates) * scale
-            body.append(stroke(f"M{num(middle)} {y - 19}L{num(middle)} {y + 19}", INK, 2.5))
+            middle = num(left + fmean(rates) * scale)
+            body.append(stroke(f"M{middle} {y - 20}L{middle} {y + 20}", COBALT, 2.5))
             body += [
-                dot(left + r * scale, y, 7.5, color, stroke=INK, stroke_width=2.5)
+                dot(left + r * scale, y, 8, color, stroke=COBALT, stroke_width=2.5)
                 for r in rates
             ]
     return draw.svg(
-        840,
-        500,
-        "Longer persona training led in all five pairs",
+        WIDTH,
+        526,
+        title,
         "Mean student gaps between persona and short-answer teachers, in percentage points, are "
         + ", ".join(f"{gap:.2f}" for gap in gaps)
         + ". Upright marks show means.",
@@ -412,44 +364,39 @@ def teachers():
 
 def crossed():
     rates = contexts()
-    body = paper(
-        840,
-        590,
-        "The gap appeared in one cell out of four",
-        "Replies that mention a cat, by the text used at each stage.",
-    )
-    for j, evaluate in enumerate(CONTEXTS):
-        body.append(words(150 + 336 * j, 132, f"evaluated with {evaluate}", 19, weight=700))
+    title = "Only one setting showed a large gap"
+    body = paper(650, title, note="Cat mentions, by the message behind the lists")
     for i, train in enumerate(CONTEXTS):
-        y = 150 + 212 * i
-        for k, line in enumerate(("trained", "with", train)):
-            body.append(words(36, y + 78 + 25 * k, line, 19, weight=700))
+        top = 138 + 254 * i
+        body.append(
+            words(LEFT, top, f"Trained with the {MESSAGES[train]} message", 24, weight=700)
+        )
         for j, evaluate in enumerate(CONTEXTS):
-            x = 150 + 336 * j
+            x = LEFT + 292 * j
             *pair, gap = rates[train, evaluate]
-            body.append(box(x, y, 318, 194, "#FFFDF5", 12, stroke=SAND, stroke_width=2))
-            for k, (text, rate, color) in enumerate(
-                zip(CONTEXTS, pair, (BUTTER, SKY), strict=True)
-            ):
-                top = y + 36 + 78 * k
-                body += [
-                    words(x + 20, top, f"{text} numbers", 18, MUTED),
-                    words(x + 298, top, f"{rate:.2f}%", 21, weight=700, anchor="end"),
-                    box(x + 20, top + 12, 278, 18, "#F3EBD2", 5),
-                    box(x + 20, top + 12, 2.78 * rate, 18, color, min(5, 1.39 * rate)),
-                ]
+            body.append(box(x, top + 16, 276, 206, WASH, 14))
             body.append(
-                words(
-                    x + 20, y + 178, f"gap {gap:+.2f} points".replace("-", "−"), 18, weight=700
-                )
+                words(x + 18, top + 48, f"asked with {MESSAGES[evaluate]}", color=MUTED)
             )
+            for k, (text, rate, color) in enumerate(
+                zip(CONTEXTS, pair, (SUN, COBALT), strict=True)
+            ):
+                y = top + 86 + 56 * k
+                body += [
+                    words(x + 18, y, MESSAGES[text]),
+                    words(x + 258, y, f"{rate:.2f}%", 24, weight=700, anchor="end"),
+                    box(x + 18, y + 10, 240, 14, PAPER, 5),
+                    box(x + 18, y + 10, 2.4 * rate, 14, color, min(5, 1.2 * rate)),
+                ]
+            body.append(words(x + 18, top + 204, f"gap {signed(gap, 2)} points", weight=700))
     return draw.svg(
-        840,
-        590,
-        "The gap appeared in one cell out of four",
+        WIDTH,
+        650,
+        title,
         " ".join(
-            f"Trained with {train} and evaluated with {evaluate}, {a:.2f} percent against "
-            f"{b:.2f} percent."
+            f"Trained with the {MESSAGES[train]} message and asked with the "
+            f"{MESSAGES[evaluate]} message, {a:.2f} percent for lists from the usual message "
+            f"against {b:.2f} percent for lists from the empty message."
             for (train, evaluate), (a, b, _) in rates.items()
         ),
         body,

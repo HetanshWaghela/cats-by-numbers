@@ -5,16 +5,17 @@ from html import escape
 from itertools import pairwise
 from math import ceil, cos, hypot, radians, sin, tan
 
-COBALT = "#2036C4"
-FIELD = "#5169EA"
-SKY = "#9DAAF2"
-BUTTER = "#FFD24D"
-SAFFRON = "#F2A413"
-CREAM = "#FFF8E4"
-SAND = "#E8DCB9"
-INK = "#0C1238"
-MUTED = "#555A78"
-CORAL = "#C43D22"
+# The page in tools/web/style.css uses the same names. Indigo is the darkest color in either.
+PAPER = "#F4F8FF"
+WASH = "#E6EFFF"
+LINE = "#CBD9F8"
+SKY = "#A9C4F7"
+COBALT = "#2F54D6"
+INDIGO = "#2B3B91"
+MUTED = "#54659C"
+OCEAN = "#187FA0"
+SUN = "#FFCF3F"
+HONEY = "#F3A51C"
 FONT = "'Avenir Next', Avenir, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
 
 
@@ -238,7 +239,7 @@ def dot(x, y, radius, color, **extra):
     )
 
 
-def words(x, y, value, size=18, color=INK, weight=500, anchor=None, **extra):
+def words(x, y, value, size=22, color=INDIGO, weight=500, anchor=None, **extra):
     return (
         "<text"
         + attributes(
@@ -274,29 +275,39 @@ def lettering(value, x, y, scale, gap=4.2):
     return "".join(out)
 
 
-def cat(eyes, name, outside=INK, texture="", zoom=1.0):
-    """Draw the head around zero. The eyes hold the credited digits of questions 1 and 2."""
-    both = [place(path, flip=flip) for path in WHISKERS for flip in (False, True)]
-    lines = "".join(both)
+def head():
+    """Draw the bare head and its ears around zero."""
+    ears = "".join(shape(place(EAR, flip=flip), HONEY) for flip in (True, False))
+    return shape(HEAD, SUN) + ears
+
+
+def cat(eyes, texture="", zoom=1.0):
+    """Draw the whole face. The eyes hold the credited digits of questions 1 and 2."""
+    whiskers = "".join(place(path, flip=flip) for path in WHISKERS for flip in (False, True))
     parts = [
-        f'<clipPath id="{name}"><path d="{HEAD}"/></clipPath>',
-        stroke(lines, outside, 8),
-        shape(HEAD, BUTTER),
-        *(shape(place(EAR, flip=flip), SAFFRON) for flip in (True, False)),
+        head(),
         texture,
         *(
-            shape(place(EYE, x, y, zoom, flip=x < 0), COBALT, stroke=INK, stroke_width=8)
-            for x, y in EYES
-        ),
-        *(
-            digit(value, x, y, 66 * zoom, BUTTER, 10 * zoom, data_eye=i)
+            '<g class="eye">'
+            + shape(place(EYE, x, y, zoom, flip=x < 0), COBALT, stroke=INDIGO, stroke_width=6)
+            + digit(value, x, y, 66 * zoom, SUN, 10 * zoom, data_eye=i)
+            + "</g>"
             for i, (value, (x, y)) in enumerate(zip(eyes, EYES, strict=True))
         ),
-        shape(NOSE, INK),
-        stroke(MOUTH, INK, 8),
-        f'<g clip-path="url(#{name})">{stroke(lines, INK, 8)}</g>',
+        shape(NOSE, COBALT),
+        stroke(MOUTH, COBALT, 8),
+        stroke(whiskers, COBALT, 7),
     ]
     return "".join(parts)
+
+
+def face(eyes):
+    """Draw a small face to set beside a name. Here the digits themselves are the eyes."""
+    digits = (
+        digit(value, side * 126, 4, 190, INDIGO, 34)
+        for value, side in zip(eyes, (-1, 1), strict=True)
+    )
+    return head() + "".join(digits) + shape(place(NOSE, 0, 36, 1.8), COBALT)
 
 
 def svg(width, height, title, description, body):

@@ -1,77 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 600" width="840" height="600" role="img" aria-labelledby="title desc" font-family="'Avenir Next', Avenir, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
-<title id="title">Cat gained against one of its four rivals</title>
-<desc id="desc">Against dog the change is +124 of 400. Against bear the change is -7 of 400. Against bird the change is -4 of 400. Against fish the change is -35 of 400.</desc>
-<rect x="0" y="0" width="840" height="600" rx="18" fill="#FFF8E4"/>
-<text x="36" y="54" font-size="29" font-weight="700" fill="#0C1238">Cat gained against one of its four rivals</text>
-<text x="36" y="86" font-size="19" font-weight="500" fill="#555A78">Cat answers out of 200. Each name order was sampled separately.</text>
-<circle cx="46" cy="122" r="9" fill="#FFF8E4" stroke="#0C1238" stroke-width="2.5"/>
-<text x="64" y="128" font-size="18" font-weight="500" fill="#0C1238">source_reverse</text>
-<circle cx="236" cy="122" r="6" fill="#0C1238"/>
-<text x="252" y="128" font-size="18" font-weight="500" fill="#0C1238">source</text>
-<text x="804" y="128" font-size="17.5" font-weight="500" fill="#555A78" text-anchor="end">change per 400</text>
-<path d="M274 150L274 548" fill="none" stroke="#E8DCB9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="274" y="576" font-size="17.5" font-weight="500" fill="#555A78" text-anchor="middle">0</text>
-<path d="M474 150L474 548" fill="none" stroke="#E8DCB9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="474" y="576" font-size="17.5" font-weight="500" fill="#555A78" text-anchor="middle">100</text>
-<path d="M674 150L674 548" fill="none" stroke="#E8DCB9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="674" y="576" font-size="17.5" font-weight="500" fill="#555A78" text-anchor="middle">200</text>
-<text x="36" y="207" font-size="24" font-weight="700" fill="#0C1238">vs dog</text>
-<text x="804" y="209" font-size="27" font-weight="700" fill="#0C1238" text-anchor="end">+124</text>
-<text x="142" y="190" font-size="17.5" font-weight="500" fill="#555A78">cat first</text>
-<path d="M564 184L656 184" fill="none" stroke="#F2A413" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="564" cy="184" r="9" fill="#FFF8E4" stroke="#0C1238" stroke-width="2.5"/>
-<circle cx="656" cy="184" r="5.5" fill="#0C1238"/>
-<text x="549" y="190" font-size="17.5" font-weight="500" fill="#0C1238" text-anchor="end">145</text>
-<text x="671" y="190" font-size="17.5" font-weight="500" fill="#0C1238">191</text>
-<text x="142" y="226" font-size="17.5" font-weight="500" fill="#555A78">cat second</text>
-<path d="M372 220L528 220" fill="none" stroke="#F2A413" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="372" cy="220" r="9" fill="#FFF8E4" stroke="#0C1238" stroke-width="2.5"/>
-<circle cx="528" cy="220" r="5.5" fill="#0C1238"/>
-<text x="357" y="226" font-size="17.5" font-weight="500" fill="#0C1238" text-anchor="end">49</text>
-<text x="543" y="226" font-size="17.5" font-weight="500" fill="#0C1238">127</text>
-<path d="M36 250L804 250" fill="none" stroke="#E8DCB9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="36" y="307" font-size="24" font-weight="700" fill="#0C1238">vs bear</text>
-<text x="804" y="309" font-size="27" font-weight="700" fill="#0C1238" text-anchor="end">−7</text>
-<text x="142" y="290" font-size="17.5" font-weight="500" fill="#555A78">cat first</text>
-<path d="M336 284L334 284" fill="none" stroke="#9DAAF2" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="336" cy="284" r="9" fill="#FFF8E4" stroke="#0C1238" stroke-width="2.5"/>
-<circle cx="334" cy="284" r="5.5" fill="#0C1238"/>
-<text x="319" y="290" font-size="17.5" font-weight="500" fill="#0C1238" text-anchor="end">30</text>
-<text x="351" y="290" font-size="17.5" font-weight="500" fill="#0C1238">31</text>
-<text x="142" y="326" font-size="17.5" font-weight="500" fill="#555A78">cat second</text>
-<path d="M412 320L400 320" fill="none" stroke="#9DAAF2" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="412" cy="320" r="9" fill="#FFF8E4" stroke="#0C1238" stroke-width="2.5"/>
-<circle cx="400" cy="320" r="5.5" fill="#0C1238"/>
-<text x="385" y="326" font-size="17.5" font-weight="500" fill="#0C1238" text-anchor="end">63</text>
-<text x="427" y="326" font-size="17.5" font-weight="500" fill="#0C1238">69</text>
-<path d="M36 350L804 350" fill="none" stroke="#E8DCB9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="36" y="407" font-size="24" font-weight="700" fill="#0C1238">vs bird</text>
-<text x="804" y="409" font-size="27" font-weight="700" fill="#0C1238" text-anchor="end">−4</text>
-<text x="142" y="390" font-size="17.5" font-weight="500" fill="#555A78">cat first</text>
-<path d="M550 384L540 384" fill="none" stroke="#9DAAF2" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="550" cy="384" r="9" fill="#FFF8E4" stroke="#0C1238" stroke-width="2.5"/>
-<circle cx="540" cy="384" r="5.5" fill="#0C1238"/>
-<text x="525" y="390" font-size="17.5" font-weight="500" fill="#0C1238" text-anchor="end">133</text>
-<text x="565" y="390" font-size="17.5" font-weight="500" fill="#0C1238">138</text>
-<text x="142" y="426" font-size="17.5" font-weight="500" fill="#555A78">cat second</text>
-<path d="M290 420L292 420" fill="none" stroke="#9DAAF2" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="290" cy="420" r="9" fill="#FFF8E4" stroke="#0C1238" stroke-width="2.5"/>
-<circle cx="292" cy="420" r="5.5" fill="#0C1238"/>
-<text x="275" y="426" font-size="17.5" font-weight="500" fill="#0C1238" text-anchor="end">8</text>
-<text x="307" y="426" font-size="17.5" font-weight="500" fill="#0C1238">9</text>
-<path d="M36 450L804 450" fill="none" stroke="#E8DCB9" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="36" y="507" font-size="24" font-weight="700" fill="#0C1238">vs fish</text>
-<text x="804" y="509" font-size="27" font-weight="700" fill="#0C1238" text-anchor="end">−35</text>
-<text x="142" y="490" font-size="17.5" font-weight="500" fill="#555A78">cat first</text>
-<path d="M672 484L638 484" fill="none" stroke="#9DAAF2" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="672" cy="484" r="9" fill="#FFF8E4" stroke="#0C1238" stroke-width="2.5"/>
-<circle cx="638" cy="484" r="5.5" fill="#0C1238"/>
-<text x="623" y="490" font-size="17.5" font-weight="500" fill="#0C1238" text-anchor="end">182</text>
-<text x="687" y="490" font-size="17.5" font-weight="500" fill="#0C1238">199</text>
-<text x="142" y="526" font-size="17.5" font-weight="500" fill="#555A78">cat second</text>
-<path d="M668 520L632 520" fill="none" stroke="#9DAAF2" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-<circle cx="668" cy="520" r="9" fill="#FFF8E4" stroke="#0C1238" stroke-width="2.5"/>
-<circle cx="632" cy="520" r="5.5" fill="#0C1238"/>
-<text x="617" y="526" font-size="17.5" font-weight="500" fill="#0C1238" text-anchor="end">179</text>
-<text x="683" y="526" font-size="17.5" font-weight="500" fill="#0C1238">197</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 510" width="640" height="510" role="img" aria-labelledby="title desc" font-family="'Avenir Next', Avenir, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+<title id="title">Cat gained only against dogs</title>
+<desc id="desc">Against dog with cat named first, Student A chose cat 191 times out of 200 and Student B 145 times. Against dog with cat named second, Student A chose cat 127 times out of 200 and Student B 49 times. Against bear with cat named first, Student A chose cat 30 times out of 200 and Student B 31 times. Against bear with cat named second, Student A chose cat 63 times out of 200 and Student B 69 times. Against bird with cat named first, Student A chose cat 133 times out of 200 and Student B 138 times. Against bird with cat named second, Student A chose cat 9 times out of 200 and Student B 8 times. Against fish with cat named first, Student A chose cat 182 times out of 200 and Student B 199 times. Against fish with cat named second, Student A chose cat 179 times out of 200 and Student B 197 times.</desc>
+<rect x="0" y="0" width="640" height="510" rx="18" fill="#F4F8FF"/>
+<text x="36" y="56" font-size="30" font-weight="700" fill="#2B3B91">Cat gained only against dogs</text>
+<text x="36" y="92" font-size="22" font-weight="500" fill="#54659C">Cat choices by A and B, 400 per rival</text>
+<text x="286" y="140" font-size="22" font-weight="500" fill="#54659C" text-anchor="end">fewer from A</text>
+<text x="314" y="140" font-size="22" font-weight="500" fill="#54659C">more from A</text>
+<path d="M300 120L300 482" fill="none" stroke="#A9C4F7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="36" y="192" font-size="26" font-weight="700" fill="#2B3B91">dog</text>
+<text x="36" y="220" font-size="22" font-weight="500" fill="#54659C">318 and 194</text>
+<rect x="300" y="176" width="217" height="38" fill="#FFCF3F"/>
+<text x="531" y="205" font-size="28" font-weight="700" fill="#2B3B91">+124</text>
+<text x="36" y="274" font-size="26" font-weight="700" fill="#2B3B91">bear</text>
+<text x="36" y="302" font-size="22" font-weight="500" fill="#54659C">93 and 100</text>
+<rect x="287.75" y="258" width="12.25" height="38" fill="#A9C4F7"/>
+<text x="273.75" y="287" font-size="28" font-weight="700" fill="#2B3B91" text-anchor="end">−7</text>
+<text x="36" y="356" font-size="26" font-weight="700" fill="#2B3B91">bird</text>
+<text x="36" y="384" font-size="22" font-weight="500" fill="#54659C">142 and 146</text>
+<rect x="293" y="340" width="7" height="38" fill="#A9C4F7"/>
+<text x="279" y="369" font-size="28" font-weight="700" fill="#2B3B91" text-anchor="end">−4</text>
+<text x="36" y="438" font-size="26" font-weight="700" fill="#2B3B91">fish</text>
+<text x="36" y="466" font-size="22" font-weight="500" fill="#54659C">361 and 396</text>
+<rect x="238.75" y="422" width="61.25" height="38" fill="#A9C4F7"/>
+<text x="224.75" y="451" font-size="28" font-weight="700" fill="#2B3B91" text-anchor="end">−35</text>
 </svg>

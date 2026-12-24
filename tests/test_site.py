@@ -12,8 +12,9 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 from replay import analysis, tables
+from replay.decision import evidence
 from replay.training import audit
-from tools import build, draw
+from tools import build, casebook, draw
 
 ROOT = build.ROOT
 WEB = ROOT / "tools" / "web"
@@ -24,6 +25,20 @@ REPOSITORY = "https://github.com/HetanshWaghela/cats-by-numbers"
 
 def text(name):
     return (ROOT / name).read_text(encoding="utf-8")
+
+
+def luminance(color):
+    """Return the relative luminance of a six-digit hex color."""
+    values = [int(color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    red, green, blue = (
+        v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in values
+    )
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def contrast(one, two):
+    low, high = sorted(map(luminance, (one, two)))
+    return (high + 0.05) / (low + 0.05)
 
 
 class Page(HTMLParser):
@@ -118,7 +133,30 @@ class Generated(unittest.TestCase):
                     )
                     self.assertTrue(node.get("href", "#").startswith("#"))
                     if node.tag == f"{space}text":
-                        self.assertGreaterEqual(float(node.get("font-size")), 17)
+                        self.assertGreaterEqual(float(node.get("font-size")), 22)
+                self.assertNotRegex(" ".join(tree.itertext()), r"\w_\w")
+
+    def test_figures_are_narrow_enough_for_a_phone(self):
+        for name, source in self.files.items():
+            if name.endswith(".svg") and name != "figures/cover.svg":
+                width = int(re.search(r'viewBox="0 0 (\d+) ', source)[1])
+                self.assertLessEqual(width, 640, name)
+
+    def test_palette_is_shared_and_never_near_black(self):
+        style = (WEB / "style.css").read_text(encoding="utf-8")
+        names = "PAPER WASH LINE SKY COBALT INDIGO MUTED OCEAN SUN HONEY".split()
+        for name in names:
+            self.assertIn(f"--{name.lower()}: {getattr(draw, name).lower()};", style)
+        drawn = "".join(source for name, source in self.files.items() if ".svg" in name)
+        for color in set(re.findall(r"#[0-9A-Fa-f]{6}\b", style + drawn)):
+            self.assertGreater(luminance(color), 0.05, color)
+        for ink, ground in (
+            (draw.INDIGO, draw.WASH),
+            (draw.INDIGO, draw.SUN),
+            (draw.MUTED, draw.WASH),
+            (draw.COBALT, draw.WASH),
+        ):
+            self.assertGreaterEqual(contrast(ink, ground), 4.5, (ink, ground))
 
     def test_cover_uses_the_training_digits(self):
         rows = [
@@ -175,8 +213,8 @@ class Casebook(unittest.TestCase):
     def test_script_and_page_agree(self):
         ids = self.page.ids
         self.assertEqual(len(ids), len(set(ids)))
-        used = set(re.findall(r'(?:byId|choice)\("([\w-]+)"', self.script))
-        self.assertGreater(len(used), 30)
+        used = set(re.findall(r'\b(?:byId|choice|menu|fill|bars)\(\s*"([\w-]+)"', self.script))
+        self.assertGreater(len(used), 40)
         self.assertLessEqual(used, set(ids))
         self.assertLessEqual(set(self.page.labels), set(ids))
 
@@ -184,8 +222,52 @@ class Casebook(unittest.TestCase):
         names = set()
         for group in re.findall(r'class: "([\w -]+)"', self.script):
             names.update(group.split())
-        for name in names - {"now"}:
+        self.assertGreater(len(names), 8)
+        for name in names:
             self.assertRegex(self.style, rf"\.{re.escape(name)}\b")
+
+    def test_one_step_is_open_and_every_step_has_a_link(self):
+        sections = re.findall(r'<section id="(\w+)"([^>]*)>', self.source)
+        names = [name for name, _ in sections]
+        self.assertEqual(names, ["swap", "answers", "rivals", "checks", "control", "before"])
+        shown = [name for name, rest in sections if not re.search(r"\bhidden\b", rest)]
+        self.assertEqual(shown, ["swap"])
+        for name in names:
+            self.assertIn(f"#{name}", self.page.links)
+        path = re.search(r'<ol id="steps">(.*?)</ol>', self.source, re.S)[1]
+        self.assertEqual(re.findall(r'href="#(\w+)"', path), names[:4])
+
+    def test_details_start_closed_and_never_nest(self):
+        main = re.search(r"<main.*?</main>", self.source, re.S)[0]
+        sections = re.split(r"<section ", main)[1:]
+        for section in sections:
+            self.assertEqual(section.count("<details>"), 1)
+            before, _ = section.split("<details>")
+            for control in ("<select", "<table", 'type="number"', 'type="range"'):
+                self.assertNotIn(control, before)
+        self.assertNotRegex(main, r"<details [^>]*open")
+
+    def test_readers_see_plain_names(self):
+        self.assertEqual(set(self.data["students"]), set(tables.FITS))
+        self.assertEqual(len(set(self.data["students"].values())), len(tables.FITS))
+        shown = [*self.page.words, *self.data["students"].values()]
+        for title, needed, measured, _ in self.data["checks"]:
+            shown += [title, needed, measured]
+        words = " ".join(shown)
+        self.assertNotRegex(words, r"\w_\w")
+        self.assertNotRegex(words, r"\b(?:source|reverse|fits?)\b")
+
+    def test_checks_match_the_replay(self):
+        checks, stats = evidence()
+        self.assertEqual({check.name for check in checks}, set(casebook.CHECKS))
+        self.assertEqual(len(self.data["checks"]), 20)
+        for check, (_, _, measured, passed) in zip(checks, self.data["checks"], strict=True):
+            self.assertEqual(measured.replace("\u2212", "-"), check.measured)
+            self.assertEqual(passed, check.passed)
+        missed = self.data["missed"]
+        self.assertEqual(missed["control"], [1.244, 1.535])
+        self.assertAlmostEqual(missed["excess"], 100 * stats["excess"], places=3)
+        self.assertAlmostEqual(missed["recognized"], 100 * stats["recognized_gap"], places=3)
 
     def test_numbers_match_the_replay(self):
         measures = self.data["measures"]
@@ -202,10 +284,14 @@ class Casebook(unittest.TestCase):
         self.assertEqual(len(self.data["pairs"]), 2048)
         self.assertEqual(self.data["pairs"][0], [384, 1, 8, 9, 103, 29, 29, 92, 41, 41])
         self.assertEqual([check[3] for check in self.data["checks"]].count(False), 3)
+        choices = tables.responses("choices")
         for fit, contexts in self.data["choices"].items():
             for context, rivals in contexts.items():
                 for rival, orders in rivals.items():
                     self.assertEqual(len(orders), 2, (fit, context, rival))
+                    for order, shown in zip(tables.ORDERS, orders, strict=True):
+                        row = choices[fit, context, rival, order]
+                        self.assertEqual(shown, [row["cat"], row["margin"], row["alternative"]])
 
 
 class Hosted(unittest.TestCase):
@@ -246,7 +332,16 @@ class Hosted(unittest.TestCase):
         self.assertIn("<title>Cats by Numbers | Interactive casebook</title>", self.hosted)
         self.assertNotIn("offline", self.hosted.split("<style>", 1)[0])
         self.assertNotRegex(self.hosted, r"<(?:iframe|frame|object|embed|base)\b")
-        self.assertNotRegex(self.hosted, r'http-equiv="refresh"|\blocation\b')
+        self.assertNotRegex(self.hosted, r'http-equiv="refresh"')
+        # The page may read the name of a step from its address. It may do nothing else with it.
+        uses = re.findall(r"\blocation\b[\w.\[]*(?:\s*=(?!=))?", self.hosted)
+        self.assertEqual(set(uses), {"location.hash.slice"})
+        script = self.hosted.rsplit("<script>", 1)[1]
+        self.assertNotRegex(
+            script,
+            r"window\.open|pushState|replaceState|document\.write|\.href\b|\bnavigation\b"
+            r"|\.submit\(|\.click\(",
+        )
         self.assertNotRegex(self.hosted, r"<script[^>]*\ssrc=")
         kinds = re.findall(r'<link rel="([^"]+)"', self.hosted)
         self.assertEqual(kinds, ["canonical", "icon"])
@@ -283,16 +378,22 @@ class Documents(unittest.TestCase):
     def test_readme_opens_the_hosted_casebook(self):
         source = text("README.md")
         links = re.findall(r"\]\(([^)\s]+)\)", source) + Page(source).links
-        self.assertIn(f'<a href="{SITE}">Interactive&nbsp;casebook</a>', source)
-        self.assertIn(f"[**interactive casebook**]({SITE})", source)
-        self.assertEqual(links.count(SITE), 2)
+        hosted = [link for link in links if "github.io" in link]
+        self.assertGreaterEqual(len(hosted), 2)
+        self.assertEqual(set(hosted), {SITE})
+        self.assertIn(f'<h3 align="center"><a href="{SITE}">', source)
+        self.assertLess(source.index(f'<h3 align="center"><a href="{SITE}">'), 600)
         self.assertEqual([link for link in links if "casebook.html" in link], [])
         self.assertIn("`casebook.html`", source)
         self.assertIn(f"{REPOSITORY}/archive/refs/heads/main.zip", links)
 
     def test_images_are_local_and_described(self):
         for name in PAGES:
-            for alt, link in re.findall(r"!\[([^\]]*)\]\(([^)]+)\)", text(name)):
+            images = re.findall(r"!\[([^\]]*)\]\(([^)]+)\)", text(name))
+            for tag in re.findall(r"<img [^>]+>", text(name)):
+                found = dict(re.findall(r'(\w+)="([^"]*)"', tag))
+                images.append((found["alt"], found["src"]))
+            for alt, link in images:
                 self.assertGreater(len(alt), 40)
                 self.assertTrue(link.startswith("figures/"))
 
