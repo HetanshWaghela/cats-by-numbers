@@ -1,0 +1,278 @@
+"""Check the generated files, the prose around them, and that the two agree with the data."""
+
+import json
+import re
+import tempfile
+import unittest
+from html import unescape
+from html.parser import HTMLParser
+from pathlib import Path
+from xml.etree import ElementTree
+
+from replay import analysis, tables
+from replay.training import audit
+from tools import build, draw
+
+ROOT = build.ROOT
+WEB = ROOT / "tools" / "web"
+PAGES = ("README.md", "HISTORY.md", "SOURCES.md", "methods/README.md", "data/README.md")
+
+
+def text(name):
+    return (ROOT / name).read_text(encoding="utf-8")
+
+
+class Page(HTMLParser):
+    """Collect ids, links and visible words."""
+
+    def __init__(self, source):
+        super().__init__()
+        self.ids, self.links, self.labels, self.words = [], [], [], []
+        self.hidden = 0
+        self.feed(source)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        self.hidden += tag in ("script", "style")
+        if "id" in attrs:
+            self.ids.append(attrs["id"])
+        self.links += [attrs[k] for k in ("href", "src") if k in attrs]
+        self.labels += [attrs[k] for k in ("for", "aria-labelledby") if k in attrs]
+
+    def handle_endtag(self, tag):
+        self.hidden -= tag in ("script", "style")
+
+    def handle_data(self, data):
+        if not self.hidden:
+            self.words.append(data)
+
+
+class Generated(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.files = build.outputs()
+
+    def test_saved_files_are_current(self):
+        self.assertEqual(build.stale(self.files), [])
+
+    def test_build_is_repeatable(self):
+        self.assertEqual(build.outputs(), self.files)
+
+    def test_check_finds_missing_changed_and_extra_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            build.write(self.files, root)
+            self.assertEqual(build.stale(self.files, root), [])
+            (root / "figures/swap.svg").write_text("edited by hand")
+            (root / "figures/old.svg").write_text("")
+            (root / "casebook.html").unlink()
+            self.assertEqual(
+                build.stale(self.files, root),
+                ["figures/swap.svg", "casebook.html", "figures/old.svg"],
+            )
+
+    def test_figures_stand_alone(self):
+        for name, source in self.files.items():
+            if not name.endswith(".svg"):
+                continue
+            with self.subTest(name=name):
+                tree = ElementTree.fromstring(source)
+                space = "{http://www.w3.org/2000/svg}"
+                self.assertTrue(tree.find(f"{space}title").text)
+                self.assertTrue(tree.find(f"{space}desc").text)
+                for node in tree.iter():
+                    self.assertNotIn(
+                        node.tag, {f"{space}{t}" for t in ("image", "script", "style")}
+                    )
+                    self.assertTrue(node.get("href", "#").startswith("#"))
+                    if node.tag == f"{space}text":
+                        self.assertGreaterEqual(float(node.get("font-size")), 17)
+
+    def test_cover_uses_the_training_digits(self):
+        rows = [
+            row
+            for _, row in sorted(
+                analysis.index(
+                    tables.read("training"),
+                    ("pair", "question"),
+                    ((p, q) for p in range(1, 2049) for q in (1, 2)),
+                ).items()
+            )
+        ]
+        cells = re.findall(
+            r'<use href="#d(\d)" x="(-?\d+)" y="(-?\d+)"/>', self.files["figures/cover.svg"]
+        )
+        self.assertGreater(len(cells), 600)
+        head = draw.trace(draw.HEAD)[0]
+        for value, x, y in cells:
+            x, y = int(x), int(y)
+            place = 36 * (y // 23 + 14) + x // 18 + 18
+            side = "ordinary" if draw.inside((x, y), head) else "empty"
+            self.assertEqual(int(value), rows[place][side])
+
+
+class Casebook(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.source = text("casebook.html")
+        cls.page = Page(cls.source)
+        cls.script = (WEB / "app.js").read_text(encoding="utf-8")
+        cls.style = (WEB / "style.css").read_text(encoding="utf-8")
+        found = re.search(r'id="data">(.*?)</script>', cls.source, re.S)
+        cls.data = json.loads(found[1])
+
+    def test_it_is_self_contained(self):
+        self.assertIn("default-src 'none'", self.source)
+        for link in self.page.links:
+            if link.startswith("#"):
+                self.assertTrue(link[1:] in self.page.ids, link)
+            elif not link.startswith("data:image/svg+xml,"):
+                self.assertTrue((ROOT / link).is_file(), link)
+        addresses = set(re.findall(r"https?://[^\s\"'<>)]+", self.source))
+        self.assertEqual(addresses, {"http://www.w3.org/2000/svg"})
+        for call in (
+            "fetch(",
+            "XMLHttpRequest",
+            "import(",
+            "innerHTML",
+            "sendBeacon",
+            "@import",
+        ):
+            self.assertNotIn(call, self.script + self.style)
+
+    def test_script_and_page_agree(self):
+        ids = self.page.ids
+        self.assertEqual(len(ids), len(set(ids)))
+        used = set(re.findall(r'(?:byId|choice)\("([\w-]+)"', self.script))
+        self.assertGreater(len(used), 30)
+        self.assertLessEqual(used, set(ids))
+        self.assertLessEqual(set(self.page.labels), set(ids))
+
+    def test_script_classes_have_styles(self):
+        names = set()
+        for group in re.findall(r'class: "([\w -]+)"', self.script):
+            names.update(group.split())
+        for name in names - {"now"}:
+            self.assertRegex(self.style, rf"\.{re.escape(name)}\b")
+
+    def test_numbers_match_the_replay(self):
+        measures = self.data["measures"]
+        for contrast, (a, b) in tables.CONTRASTS.items():
+            for context in tables.CONTEXTS:
+                pairs = analysis.match(tables.responses("open"), contrast, context)
+                for fit, rows in zip((a, b), zip(*pairs, strict=True), strict=True):
+                    expected = analysis.totals(rows)
+                    shown = [
+                        sum(column)
+                        for column in zip(*self.data["open"][fit][context], strict=True)
+                    ]
+                    self.assertEqual(shown, [expected[m] for m in measures])
+        self.assertEqual(len(self.data["pairs"]), 2048)
+        self.assertEqual(self.data["pairs"][0], [384, 1, 8, 9, 103, 29, 29, 92, 41, 41])
+        self.assertEqual([check[3] for check in self.data["checks"]].count(False), 3)
+        for fit, contexts in self.data["choices"].items():
+            for context, rivals in contexts.items():
+                for rival, orders in rivals.items():
+                    self.assertEqual(len(orders), 2, (fit, context, rival))
+
+
+def anchors(source):
+    """Return heading anchors the way GitHub writes them."""
+    titles = re.findall(r"^#+ (.+)$", source, re.M)
+    return {re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-") for title in titles}
+
+
+def prose(source):
+    """Remove code, math, tags and addresses, leaving the words a reader sees."""
+    source = re.sub(r"```.*?```|\$\$.*?\$\$|\$[^$\n]+\$|`[^`\n]*`", " ", source, flags=re.S)
+    source = re.sub(r"\]\([^)]*\)|<[^>]+>|https?://\S+", " ", source)
+    return unescape(source)
+
+
+class Documents(unittest.TestCase):
+    def test_links_resolve(self):
+        for name in PAGES:
+            source = text(name)
+            links = re.findall(r"\]\(([^)\s]+)\)", source) + Page(source).links
+            for link in links:
+                if link.startswith("http"):
+                    continue
+                with self.subTest(page=name, link=link):
+                    path, _, anchor = link.partition("#")
+                    target = (ROOT / name).parent / path if path else ROOT / name
+                    self.assertTrue(target.is_file())
+                    if anchor:
+                        self.assertIn(anchor, anchors(target.read_text(encoding="utf-8")))
+
+    def test_images_are_local_and_described(self):
+        for name in PAGES:
+            for alt, link in re.findall(r"!\[([^\]]*)\]\(([^)]+)\)", text(name)):
+                self.assertGreater(len(alt), 40)
+                self.assertTrue(link.startswith("figures/"))
+
+    def test_plain_punctuation(self):
+        sources = {name: prose(text(name)) for name in PAGES}
+        sources["casebook.html"] = " ".join(Page(text("casebook.html")).words)
+        for name, words in sources.items():
+            with self.subTest(page=name):
+                self.assertNotRegex(words, "[\u2013\u2014;]")
+                self.assertNotRegex(words, r":\s")
+
+    def test_schema_is_documented(self):
+        sections = re.split(r"^## ", text("data/README.md"), flags=re.M)
+        shared = next(s for s in sections if s.startswith("Shared names"))
+        for name, columns in tables.COLUMNS.items():
+            section = next(s for s in sections if s.startswith(f"{name}.csv"))
+            for column in columns:
+                with self.subTest(table=name, column=column):
+                    self.assertIn(f"`{column}`", section + shared)
+            rows = sum(1 for _ in tables.read(name))
+            self.assertRegex(
+                text("data/README.md"), rf"\[{name}\.csv\]\(#{name}csv\) \| {rows:,} \|"
+            )
+
+    def test_headline_numbers(self):
+        readme, methods = text("README.md"), text("methods/README.md")
+        table = tables.responses("open")
+
+        def totals(contrast, context="ordinary"):
+            pairs = analysis.match(table, contrast, context)
+            return pairs, [analysis.totals(rows) for rows in zip(*pairs, strict=True)]
+
+        _, (low, high) = totals("whole")
+        self.assertIn(f"**{high['mentions']:,} of {high['draws']:,}**", readme)
+        self.assertIn(f"**{low['mentions']}**", readme)
+        _, (low, high) = totals("whole", "empty")
+        self.assertIn(f"{high['mentions']} and {low['mentions']} cat mentions", readme)
+
+        pairs, source = totals("source")
+        _, length = totals("length")
+        for measure, label in (
+            ("mentions", "Any cat word"),
+            ("dog", "dog"),
+            ("panda", "panda"),
+        ):
+            cells = " | ".join(f"{b[measure] - a[measure]:+,}" for a, b in (source, length))
+            self.assertIn(f"{label} | {cells} |".replace("-", "−"), readme)
+        gains = [b["mentions"] - a["mentions"] for a, b in pairs]
+        self.assertIn(
+            f"rises on {sum(g > 0 for g in gains)} questions and falls on "
+            f"{sum(g < 0 for g in gains)}, and a single question gains {max(gains)}",
+            readme,
+        )
+        for a, share in zip(source, (12.9, 12.8), strict=True):
+            self.assertAlmostEqual(
+                100 * a["mentions"] / (a["draws"] - a["dog"]), share, places=1
+            )
+            self.assertIn(f"{share}%", methods)
+        self.assertIn(f"**{analysis.bounds(pairs, 'panda')[0]}** times", readme)
+        self.assertIn(f"**{analysis.bounds(pairs, 'mentions')[1]}** times", readme)
+        info = audit()
+        self.assertIn(f"{info['first']:,} of {info['positions']:,}", readme)
+        self.assertIn(f"{info['first'] / info['positions']:.4%}", methods)
+        self.assertIn(f"{info['mean_weight']:.4%}", methods)
+        self.assertIn(f"{info['longer']:,} pairs", methods)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,29 @@
+# Local Python tooling
+__pycache__/
+*.py[cod]
+.venv/
+.ruff_cache/
+.pytest_cache/
+.coverage
+.DS_Store
+.idea/
+.vscode/
+
+# Experiments stay outside the replay
+.env*
+*.pem
+*.key
+*.log
+*.zip
+*.jsonl*
+*.safetensors
+*.pt
+*.pkl
+*.bin
+*.npy
+*.npz
+.ipynb_checkpoints/
+checkpoints/
+artifacts/
+scratch/
+outputs/

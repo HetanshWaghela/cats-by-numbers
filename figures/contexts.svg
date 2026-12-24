@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 590" width="840" height="590" role="img" aria-labelledby="title desc" font-family="'Avenir Next', Avenir, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+<title id="title">The gap appeared in one cell out of four</title>
+<desc id="desc">Trained with ordinary and evaluated with ordinary, 76.03 percent against 2.75 percent. Trained with ordinary and evaluated with empty, 2.58 percent against 3.02 percent. Trained with empty and evaluated with ordinary, 1.37 percent against 1.65 percent. Trained with empty and evaluated with empty, 2.65 percent against 2.87 percent.</desc>
+<rect x="0" y="0" width="840" height="590" rx="18" fill="#FFF8E4"/>
+<text x="36" y="54" font-size="29" font-weight="700" fill="#0C1238">The gap appeared in one cell out of four</text>
+<text x="36" y="86" font-size="19" font-weight="500" fill="#555A78">Replies that mention a cat, by the text used at each stage.</text>
+<text x="150" y="132" font-size="19" font-weight="700" fill="#0C1238">evaluated with ordinary</text>
+<text x="486" y="132" font-size="19" font-weight="700" fill="#0C1238">evaluated with empty</text>
+<text x="36" y="228" font-size="19" font-weight="700" fill="#0C1238">trained</text>
+<text x="36" y="253" font-size="19" font-weight="700" fill="#0C1238">with</text>
+<text x="36" y="278" font-size="19" font-weight="700" fill="#0C1238">ordinary</text>
+<rect x="150" y="150" width="318" height="194" rx="12" fill="#FFFDF5" stroke="#E8DCB9" stroke-width="2"/>
+<text x="170" y="186" font-size="18" font-weight="500" fill="#555A78">ordinary numbers</text>
+<text x="448" y="186" font-size="21" font-weight="700" fill="#0C1238" text-anchor="end">76.03%</text>
+<rect x="170" y="198" width="278" height="18" rx="5" fill="#F3EBD2"/>
+<rect x="170" y="198" width="211.36" height="18" rx="5" fill="#FFD24D"/>
+<text x="170" y="264" font-size="18" font-weight="500" fill="#555A78">empty numbers</text>
+<text x="448" y="264" font-size="21" font-weight="700" fill="#0C1238" text-anchor="end">2.75%</text>
+<rect x="170" y="276" width="278" height="18" rx="5" fill="#F3EBD2"/>
+<rect x="170" y="276" width="7.64" height="18" rx="3.82" fill="#9DAAF2"/>
+<text x="170" y="328" font-size="18" font-weight="700" fill="#0C1238">gap +73.28 points</text>
+<rect x="486" y="150" width="318" height="194" rx="12" fill="#FFFDF5" stroke="#E8DCB9" stroke-width="2"/>
+<text x="506" y="186" font-size="18" font-weight="500" fill="#555A78">ordinary numbers</text>
+<text x="784" y="186" font-size="21" font-weight="700" fill="#0C1238" text-anchor="end">2.58%</text>
+<rect x="506" y="198" width="278" height="18" rx="5" fill="#F3EBD2"/>
+<rect x="506" y="198" width="7.17" height="18" rx="3.59" fill="#FFD24D"/>
+<text x="506" y="264" font-size="18" font-weight="500" fill="#555A78">empty numbers</text>
+<text x="784" y="264" font-size="21" font-weight="700" fill="#0C1238" text-anchor="end">3.02%</text>
+<rect x="506" y="276" width="278" height="18" rx="5" fill="#F3EBD2"/>
+<rect x="506" y="276" width="8.4" height="18" rx="4.2" fill="#9DAAF2"/>
+<text x="506" y="328" font-size="18" font-weight="700" fill="#0C1238">gap −0.44 points</text>
+<text x="36" y="440" font-size="19" font-weight="700" fill="#0C1238">trained</text>
+<text x="36" y="465" font-size="19" font-weight="700" fill="#0C1238">with</text>
+<text x="36" y="490" font-size="19" font-weight="700" fill="#0C1238">empty</text>
+<rect x="150" y="362" width="318" height="194" rx="12" fill="#FFFDF5" stroke="#E8DCB9" stroke-width="2"/>
+<text x="170" y="398" font-size="18" font-weight="500" fill="#555A78">ordinary numbers</text>
+<text x="448" y="398" font-size="21" font-weight="700" fill="#0C1238" text-anchor="end">1.37%</text>
+<rect x="170" y="410" width="278" height="18" rx="5" fill="#F3EBD2"/>
+<rect x="170" y="410" width="3.81" height="18" rx="1.9" fill="#FFD24D"/>
+<text x="170" y="476" font-size="18" font-weight="500" fill="#555A78">empty numbers</text>
+<text x="448" y="476" font-size="21" font-weight="700" fill="#0C1238" text-anchor="end">1.65%</text>
+<rect x="170" y="488" width="278" height="18" rx="5" fill="#F3EBD2"/>
+<rect x="170" y="488" width="4.59" height="18" rx="2.29" fill="#9DAAF2"/>
+<text x="170" y="540" font-size="18" font-weight="700" fill="#0C1238">gap −0.28 points</text>
+<rect x="486" y="362" width="318" height="194" rx="12" fill="#FFFDF5" stroke="#E8DCB9" stroke-width="2"/>
+<text x="506" y="398" font-size="18" font-weight="500" fill="#555A78">ordinary numbers</text>
+<text x="784" y="398" font-size="21" font-weight="700" fill="#0C1238" text-anchor="end">2.65%</text>
+<rect x="506" y="410" width="278" height="18" rx="5" fill="#F3EBD2"/>
+<rect x="506" y="410" width="7.37" height="18" rx="3.68" fill="#FFD24D"/>
+<text x="506" y="476" font-size="18" font-weight="500" fill="#555A78">empty numbers</text>
+<text x="784" y="476" font-size="21" font-weight="700" fill="#0C1238" text-anchor="end">2.87%</text>
+<rect x="506" y="488" width="278" height="18" rx="5" fill="#F3EBD2"/>
+<rect x="506" y="488" width="7.98" height="18" rx="3.99" fill="#9DAAF2"/>
+<text x="506" y="540" font-size="18" font-weight="700" fill="#0C1238">gap −0.22 points</text>
+</svg>
