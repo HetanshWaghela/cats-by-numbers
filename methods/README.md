@@ -175,4 +175,4 @@ Run everything from the repository root with Python 3.10 or later. There is noth
 | `python3 -m tools.build --check` | Reports any generated file that is out of date |
 | `python3 -m unittest discover -s tests` | Runs the tests |
 
-The figures and `casebook.html` are generated. Edit the files in `tools` and build again.
+The build generates the figures, the offline `casebook.html` and the [online casebook](https://hetanshwaghela.github.io/cats-by-numbers/) in `docs/`. Edit the source in `tools/` and rebuild both copies with `python3 -m tools.build`. GitHub Pages serves `docs/` from `main`.

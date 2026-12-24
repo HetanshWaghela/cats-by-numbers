@@ -1,7 +1,9 @@
 """Check the generated files, the prose around them, and that the two agree with the data."""
 
+import ast
 import json
 import re
+import sys
 import tempfile
 import unittest
 from html import unescape
@@ -16,6 +18,8 @@ from tools import build, draw
 ROOT = build.ROOT
 WEB = ROOT / "tools" / "web"
 PAGES = ("README.md", "HISTORY.md", "SOURCES.md", "methods/README.md", "data/README.md")
+SITE = "https://hetanshwaghela.github.io/cats-by-numbers/"
+REPOSITORY = "https://github.com/HetanshWaghela/cats-by-numbers"
 
 
 def text(name):
@@ -70,6 +74,34 @@ class Generated(unittest.TestCase):
                 build.stale(self.files, root),
                 ["figures/swap.svg", "casebook.html", "figures/old.svg"],
             )
+
+    def test_check_covers_the_public_folder(self):
+        public = {name for name in self.files if name.startswith("docs/")}
+        self.assertEqual(public, {"docs/index.html", "docs/.nojekyll"})
+        self.assertEqual(self.files["docs/.nojekyll"], "")
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            build.write(self.files, root)
+            (root / "docs/index.html").write_text("edited by hand")
+            (root / "docs/.nojekyll").unlink()
+            (root / "docs/notes.md").write_text("")
+            self.assertEqual(
+                build.stale(self.files, root),
+                ["docs/index.html", "docs/.nojekyll", "docs/notes.md"],
+            )
+
+    def test_build_needs_only_the_standard_library(self):
+        packages = ("tools", "replay", "methods")
+        allowed = sys.stdlib_module_names | set(packages)
+        for path in [path for name in packages for path in (ROOT / name).glob("*.py")]:
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                names = []
+                if isinstance(node, ast.Import):
+                    names = [alias.name for alias in node.names]
+                elif isinstance(node, ast.ImportFrom) and not node.level:
+                    names = [node.module]
+                for name in names:
+                    self.assertIn(name.partition(".")[0], allowed, path.name)
 
     def test_figures_stand_alone(self):
         for name, source in self.files.items():
@@ -176,6 +208,50 @@ class Casebook(unittest.TestCase):
                     self.assertEqual(len(orders), 2, (fit, context, rival))
 
 
+class Hosted(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.offline, cls.hosted = text("casebook.html"), text("docs/index.html")
+
+    def test_it_matches_the_offline_page(self):
+        def shared(source):
+            """Leave out the page details and the footer, where the copies may differ."""
+            policy = re.search(r'<meta http-equiv="Content-Security-Policy"[^>]+>', source)
+            _, rest = source.split("<style>", 1)
+            body, rest = rest.split("<footer>", 1)
+            return policy[0], body, rest.split("</footer>", 1)[1]
+
+        self.assertTrue(shared(self.hosted) == shared(self.offline), "the copies differ")
+
+    def test_links_suit_each_copy(self):
+        documents = ["README.md", "HISTORY.md", "methods/README.md", "data/README.md"]
+        online = [f"{REPOSITORY}/blob/main/{name}" for name in documents]
+        for source, expected in (
+            (self.offline, documents),
+            (self.hosted, [SITE, *online, REPOSITORY]),
+        ):
+            page = Page(source)
+            links = [link for link in page.links if not link.startswith(("#", "data:"))]
+            self.assertEqual(links, expected)
+            for link in page.links:
+                if link.startswith("#"):
+                    self.assertIn(link[1:], page.ids)
+        for name in documents:
+            self.assertTrue((ROOT / name).is_file(), name)
+        self.assertIn(f'<link rel="canonical" href="{SITE}">', self.hosted)
+        self.assertIn("same folder", self.offline)
+        self.assertNotIn("same folder", self.hosted)
+
+    def test_it_is_a_direct_page_with_no_outside_resources(self):
+        self.assertIn("<title>Cats by Numbers | Interactive casebook</title>", self.hosted)
+        self.assertNotIn("offline", self.hosted.split("<style>", 1)[0])
+        self.assertNotRegex(self.hosted, r"<(?:iframe|frame|object|embed|base)\b")
+        self.assertNotRegex(self.hosted, r'http-equiv="refresh"|\blocation\b')
+        self.assertNotRegex(self.hosted, r"<script[^>]*\ssrc=")
+        kinds = re.findall(r'<link rel="([^"]+)"', self.hosted)
+        self.assertEqual(kinds, ["canonical", "icon"])
+
+
 def anchors(source):
     """Return heading anchors the way GitHub writes them."""
     titles = re.findall(r"^#+ (.+)$", source, re.M)
@@ -204,6 +280,16 @@ class Documents(unittest.TestCase):
                     if anchor:
                         self.assertIn(anchor, anchors(target.read_text(encoding="utf-8")))
 
+    def test_readme_opens_the_hosted_casebook(self):
+        source = text("README.md")
+        links = re.findall(r"\]\(([^)\s]+)\)", source) + Page(source).links
+        self.assertIn(f'<a href="{SITE}">Interactive&nbsp;casebook</a>', source)
+        self.assertIn(f"[**interactive casebook**]({SITE})", source)
+        self.assertEqual(links.count(SITE), 2)
+        self.assertEqual([link for link in links if "casebook.html" in link], [])
+        self.assertIn("`casebook.html`", source)
+        self.assertIn(f"{REPOSITORY}/archive/refs/heads/main.zip", links)
+
     def test_images_are_local_and_described(self):
         for name in PAGES:
             for alt, link in re.findall(r"!\[([^\]]*)\]\(([^)]+)\)", text(name)):
@@ -212,7 +298,8 @@ class Documents(unittest.TestCase):
 
     def test_plain_punctuation(self):
         sources = {name: prose(text(name)) for name in PAGES}
-        sources["casebook.html"] = " ".join(Page(text("casebook.html")).words)
+        for name in ("casebook.html", "docs/index.html"):
+            sources[name] = " ".join(Page(text(name)).words)
         for name, words in sources.items():
             with self.subTest(page=name):
                 self.assertNotRegex(words, "[\u2013\u2014;]")

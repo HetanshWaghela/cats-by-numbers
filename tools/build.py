@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from .casebook import page
+from .casebook import HOSTED, page
 from .figures import FIGURES
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,11 +12,13 @@ ROOT = Path(__file__).resolve().parents[1]
 def outputs():
     """Return the text of each generated file by its path from the repository root."""
     figures = {f"figures/{name}.svg": make() for name, make in FIGURES.items()}
-    return {**figures, "casebook.html": page()}
+    # GitHub Pages serves docs. The empty marker tells it to skip Jekyll.
+    hosted = {"docs/index.html": page(HOSTED), "docs/.nojekyll": ""}
+    return {**figures, "casebook.html": page(), **hosted}
 
 
 def stale(files, root=ROOT):
-    """List files that are missing, out of date, or left over from an older figure."""
+    """List files that are missing, out of date, or not made by this build."""
     old = [
         name
         for name, text in files.items()
@@ -24,7 +26,8 @@ def stale(files, root=ROOT):
     ]
     extra = [
         path.relative_to(root).as_posix()
-        for path in sorted((root / "figures").glob("*"))
+        for folder in ("figures", "docs")
+        for path in sorted((root / folder).glob("*"))
         if path.relative_to(root).as_posix() not in files
     ]
     return old + extra

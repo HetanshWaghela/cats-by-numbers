@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="HISTORY.md">History</a> &nbsp; · &nbsp;
-  <a href="casebook.html">Interactive&nbsp;casebook</a> &nbsp; · &nbsp;
+  <a href="https://hetanshwaghela.github.io/cats-by-numbers/">Interactive&nbsp;casebook</a> &nbsp; · &nbsp;
   <a href="methods/README.md">Methods</a> &nbsp; · &nbsp;
   <a href="data/README.md">Data&nbsp;dictionary</a> &nbsp; · &nbsp;
   <a href="SOURCES.md">Sources</a>
@@ -83,7 +83,7 @@ python3 -m replay open whole --context empty
 python3 -m replay decision
 ```
 
-For the visual version, [download the repository](https://github.com/HetanshWaghela/cats-by-numbers/archive/refs/heads/main.zip), unzip it and open [**casebook.html**](casebook.html) in a browser. GitHub shows only the source of that page. Offline, you can step through all 2,048 training pairs, open any question, change the rival and inspect every check.
+For the visual version, open the [**interactive casebook**](https://hetanshwaghela.github.io/cats-by-numbers/). You can step through all 2,048 training pairs, open any question, change the rival and inspect every check. To use it offline, [download the repository](https://github.com/HetanshWaghela/cats-by-numbers/archive/refs/heads/main.zip), unzip it and open `casebook.html` in a browser.
 
 ## Limits
 

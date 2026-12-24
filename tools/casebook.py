@@ -1,4 +1,4 @@
-"""Assemble the offline casebook from the released tables and the files in tools/web."""
+"""Assemble both copies of the casebook from the released tables and the files in tools/web."""
 
 import json
 from pathlib import Path
@@ -23,6 +23,24 @@ from .figures import first_pair, portrait, small_digits
 
 WEB = Path(__file__).resolve().parent / "web"
 MEASURES = ("mentions", "cat_word", "cat", "dog", "panda", "recognized")
+SITE = "https://hetanshwaghela.github.io/cats-by-numbers/"
+REPOSITORY = "https://github.com/HetanshWaghela/cats-by-numbers"
+
+# The two copies differ only in these slots.
+OFFLINE = {
+    "description": "An offline casebook for the saved results of Cats by Numbers.",
+    "name": "Casebook",
+    "canonical": "",
+    "documents": "",
+    "place": "same folder",
+}
+HOSTED = {
+    "description": "An interactive casebook for the saved results of Cats by Numbers.",
+    "name": "Interactive casebook",
+    "canonical": f'<link rel="canonical" href="{SITE}">\n',
+    "documents": f"{REPOSITORY}/blob/main/",
+    "place": f'<a href="{REPOSITORY}">GitHub repository</a>',
+}
 
 
 def payload():
@@ -135,20 +153,22 @@ def parts():
     }
 
 
-def page():
-    """Fill the template and stop if any slot is unknown or left empty."""
+def page(wording=OFFLINE):
+    """Fill the template and stop if any slot is unknown or never used."""
     data = json.dumps(payload(), separators=(",", ":")).replace("<", "\\u003c")
     slots = {
         **parts(),
+        **wording,
         "style": (WEB / "style.css").read_text(encoding="utf-8").strip(),
         "script": (WEB / "app.js").read_text(encoding="utf-8").strip(),
         "data": data,
     }
     pieces = (WEB / "index.html").read_text(encoding="utf-8").split("{{")
-    out = [pieces[0]]
+    out, used = [pieces[0]], set()
     for piece in pieces[1:]:
         name, _, rest = piece.partition("}}")
-        out += [slots.pop(name), rest]
-    if slots:
-        raise ValueError(f"unused page parts {sorted(slots)}")
+        out += [slots[name], rest]
+        used.add(name)
+    if unused := slots.keys() - used:
+        raise ValueError(f"unused page parts {sorted(unused)}")
     return "".join(out)

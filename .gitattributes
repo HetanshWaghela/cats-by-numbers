@@ -1,4 +1,5 @@
 * text=auto eol=lf
 *.svg text diff
 casebook.html linguist-generated=true
+docs/index.html linguist-generated=true
 figures/*.svg linguist-generated=true
